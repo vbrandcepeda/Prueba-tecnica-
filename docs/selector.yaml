@@ -14,7 +14,7 @@ increment:
     gate: G-I01-A
     branch: feature/I01-A-structural-bootstrap
     status: IN_PROGRESS
-    sha: 71d6812eb4bf9c7e75b35c4e7d234bc5aeecd56f
+    sha: 6b18923e12e46ee5719060ba0fed8673afea5405
   - id: I01-B
     tag: v0.1.0-alpha.2
     gate: G-I01-B
@@ -522,26 +522,26 @@ acceptance:
   description: Java 21 y wrapper
   evidence_required: versiones, build
   result: PASS
-  sha: 71d6812eb4bf9c7e75b35c4e7d234bc5aeecd56f
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
   artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G03
   description: Contexto Spring
   evidence_required: reporte JUnit
   result: PASS
-  sha: 71d6812eb4bf9c7e75b35c4e7d234bc5aeecd56f
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
   artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G04
   description: PostgreSQL real
   evidence_required: integración
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G05
   description: Flyway V1
   evidence_required: historial success
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G06
   description: Reinicio sin migración duplicada
   evidence_required: historial antes/después
@@ -552,26 +552,26 @@ acceptance:
   description: Health
   evidence_required: 200 y UP
   result: PASS
-  sha: 71d6812eb4bf9c7e75b35c4e7d234bc5aeecd56f
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
   artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G08
   description: OpenAPI
   evidence_required: 200 y JSON válido
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G09
   description: Swagger
   evidence_required: 200 y apertura efectiva
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G10
   description: Compose limpio
   evidence_required: build y servicios sanos
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G11
   description: Persistencia
   evidence_required: volumen e historial conservados
@@ -581,14 +581,14 @@ acceptance:
 - id: G12
   description: Usuario no root y bind local
   evidence_required: inspección
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G13
   description: Sin secretos reales
   evidence_required: revisión del árbol e historial
   result: PASS
-  sha: 71d6812eb4bf9c7e75b35c4e7d234bc5aeecd56f
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
   artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
 - id: G14
   description: CI
