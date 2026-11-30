@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: banking-core
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+info:
+  app:
+    name: Trinity Banking Core
+    increment: TRINITY-I01-A
