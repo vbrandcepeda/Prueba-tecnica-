@@ -9,7 +9,7 @@ El producto requiere un backend Java y el entorno local dispone de Java 21. El g
 
 ## Decisión
 
-Usar Java 21, Maven Wrapper y Spring Boot 4.2.0 para el backend. El metadato del generador lo identifica como `4.2.0.RELEASE`, pero el artefacto publicado en Maven Central usa la coordenada `4.2.0`; el POM usa esta última. El primer tag incorpora Spring Web, Actuator y Spring Boot Test. PostgreSQL, JPA, Flyway, Docker, OpenAPI y Testcontainers pertenecen a I01-B.
+Usar Java 21, Maven Wrapper y Spring Boot 4.2.0 para el backend. El metadato del generador lo identifica como `4.2.0.RELEASE`, pero el artefacto publicado en Maven Central usa la coordenada `4.2.0`; el POM usa esta última. La revisión 1.2 incorpora en I01-A Spring Web, Actuator, Spring Boot Test, PostgreSQL, JPA, Flyway, Docker, OpenAPI y Testcontainers para probar la conectividad real antes de iniciar negocio.
 
 ## Consecuencias
 

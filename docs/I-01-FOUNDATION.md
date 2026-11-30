@@ -8,6 +8,10 @@
 
 La revisión humana aprobó que `I01-A` sea un *Walking Skeleton*: además del plano estructural debe incluir un backend Spring Boot mínimo, compilable, probado y con `GET /actuator/health`. No introduce reglas bancarias, persistencia, JWT ni frontend funcional. Esta decisión evita una fase documental aislada y conserva los gates B y C para integración y verificación reales.
 
+### Registro de evolución 1.2
+
+La decisión de ingeniería posterior consolida en `I01-A` la fundación tecnológica completa: PostgreSQL, JPA, Flyway, Docker Compose, OpenAPI y pruebas de integración. El objetivo es que el primer incremento acredite conectividad real API-base de datos y no solo salud del proceso. No incorpora entidades ni reglas bancarias. `I01-B` queda reservado para endurecer la reproducibilidad, CI, seguridad de configuración y verificación independiente de la misma base.
+
 ## 1. Propósito y alcance del producto
 
 **Problema:** una entidad financiera necesita que sus trabajadores administren clientes, productos financieros y movimientos, preservando la integridad de los saldos y permitiendo consultar estados de cuenta.
@@ -28,8 +32,8 @@ Desarrollo iterativo e incremental, Lean, delimitación estratégica de dominios
 
 | Fase | Rama | Tag | Resultado | Gate |
 |---|---|---|---|---|
-| I01-A | feature/I01-A-structural-bootstrap | v0.1.0-alpha.1 | Diseño y backend compilable | G-I01-A |
-| I01-B | feature/I01-B-executable-foundation | v0.1.0-alpha.2 | Plataforma ejecutable | G-I01-B |
+| I01-A | feature/I01-A-structural-bootstrap | v0.1.0-alpha.1 | Fundación tecnológica integrada | G-I01-A |
+| I01-B | feature/I01-B-executable-foundation | v0.1.0-alpha.2 | Endurecimiento y verificación independiente | G-I01-B |
 | I01-C | feature/I01-C-verified-foundation | v0.1.0 | Fundación verificada | G-I01-C |
 
 ```mermaid
@@ -302,22 +306,20 @@ Preflight: comprobar `git status`, `git remote -v`, `git branch -a`, `git log --
 | A11 | Backend Spring Boot mínimo con Maven Wrapper, Web, Actuator y JUnit | compilación y árbol `backend/` |
 | A12 | Contexto y salud HTTP reales | pruebas y `GET /actuator/health` |
 
-Gate A: fuente revisada, trazabilidad completa, decisiones pendientes visibles, diagramas coherentes, stack justificado, criterios objetivos, backend compilable, pruebas iniciales y salud HTTP comprobada. No se exige base de datos, Docker ni lógica bancaria en A.
+Gate A: fuente revisada, trazabilidad completa, decisiones pendientes visibles, diagramas coherentes, stack justificado, backend compilable, PostgreSQL real, Flyway V1, Docker Compose, OpenAPI, pruebas de integración y salud HTTP comprobada. No se exige lógica bancaria.
 
 ## 8. TAG 02 — Executable Foundation
 
 **Prerrequisito:** A aprobado. **Rama:** `feature/I01-B-executable-foundation`. **Tag:** `v0.1.0-alpha.2`.
 
+En la revisión 1.2, los componentes tecnológicos B01-B08 pasan a I01-A. I01-B valida reproducibilidad desde clon limpio, CI, configuración segura, límites de red, arquitectura aplicable y correcciones de hallazgos sin incorporar negocio.
+
 | ID | Trabajo | Evidencia |
 |---|---|---|
-| B01 | Integrar persistencia y configuración del backend existente | compilación e integración |
-| B02 | Configuración por perfiles y entorno | configuración efectiva sin secretos |
-| B03 | PostgreSQL y volumen | pg_isready |
-| B04 | Flyway V1 y Hibernate validate | historial migración |
-| B05 | Actuator, OpenAPI y Swagger | HTTP 200 |
-| B06 | Docker multi-stage, usuario no root | build e inspección |
-| B07 | Compose, red, health checks | compose ps |
-| B08 | Pruebas preliminares y README | resultados y reproducción |
+| B01 | Reproducibilidad desde clon limpio | registro independiente |
+| B02 | CI con build, pruebas y análisis | ejecución asociada a SHA |
+| B03 | Revisión de puertos, usuario y secretos | informe de seguridad local |
+| B04 | Corrección de hallazgos de I01-A | commits y evidencia |
 
 ### Contrato operativo
 
