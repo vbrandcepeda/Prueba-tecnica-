@@ -1,0 +1,23 @@
+# Build outputs
+backend/target/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# IDE and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Node build outputs (frontend is introduced in a later increment)
+frontend/node_modules/
+frontend/dist/
+
+# Local test artefacts
+backend/.mvn/timing.properties
