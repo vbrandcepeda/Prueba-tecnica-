@@ -1,8 +1,14 @@
 # Trinity Banking Core | I-01 — Fundación estructural y ejecutable
 
-> **TBC · TRINITY-I01-FOUNDATION · Revisión 1.1 · 2026-11-30**  
-> Estado: **EN IMPLEMENTACIÓN: I01-A / NOT_RUN PARA GATES**. Documento rector para revisión humana; no acredita implementación, aprobación ni ejecución.  
+> **TBC · TRINITY-I01-FOUNDATION · Revisión 1.3 · 2026-12-01**
+> Estado: **I-01 EN CURSO: endurecimiento técnico y verificación final**. Documento rector con evidencia enlazada; no atribuye capacidades bancarias aún no implementadas.
 > Repositorio autorizado: `C:\Users\Manuel\Desktop\Prueba tecnica\Prueba-tecnica-`.
+
+### Registro de evolución 1.3 — desarrollo técnico continuo
+
+Para una prueba técnica individual, I01-A, I01-B e I01-C se consolidan como los bloques de trabajo de una única fundación tecnológica. La continuidad depende de criterios técnicos comprobables —código funcional, pruebas aprobadas, repositorio consistente y pendientes conocidos—, no de autorizaciones administrativas entre bloques. La revisión humana se conserva para merges, cambios arquitectónicos sustanciales y entrega final. Esta regla reemplaza las referencias anteriores que exigían detener el desarrollo en cada gate.
+
+**Estado acreditado al iniciar I01-B:** PR #1 integrado en `develop` con commit `0073cad`; el contenido revisado `9a1c9da` está incluido. La fundación conserva sus limitaciones: no hay clientes, cuentas ni transacciones implementados.
 
 ### Registro de evolución 1.1
 
