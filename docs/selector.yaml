@@ -6,23 +6,24 @@ increment:
   id: I-01
   status: IN_PROGRESS
   evolution:
-    decision: I01-A is a Walking Skeleton with a compilable and testable Spring Boot backend.
+    decision: I-01 is a continuous technical foundation; I01-A, B and C are work blocks, not administrative stops.
     recorded_in: docs/I-01-FOUNDATION.md
   tags:
   - id: I01-A
     tag: v0.1.0-alpha.1
-    gate: G-I01-A
+    technical_check: integrated-and-regression-tested
     branch: feature/I01-A-structural-bootstrap
-    status: IN_PROGRESS
-    sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+    status: INTEGRATED
+    sha: 0073cadeaca3f029fa96cd6f4c9ca2c3b231ea85
   - id: I01-B
     tag: v0.1.0-alpha.2
-    gate: G-I01-B
-    status: NOT_STARTED
+    technical_check: hardening-and-reproducibility
+    branch: feature/I01-B-foundation-hardening
+    status: IN_PROGRESS
     sha: null
   - id: I01-C
     tag: v0.1.0
-    gate: G-I01-C
+    technical_check: final-foundation-verification
     status: NOT_STARTED
     sha: null
 components:

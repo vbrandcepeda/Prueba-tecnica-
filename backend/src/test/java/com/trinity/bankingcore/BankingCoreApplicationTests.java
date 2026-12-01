@@ -3,6 +3,7 @@ package com.trinity.bankingcore;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.trinity.bankingcore.shared.api.ApiExceptionHandler;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -12,6 +13,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import jakarta.persistence.EntityManagerFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -33,6 +36,12 @@ class BankingCoreApplicationTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -67,5 +76,11 @@ class BankingCoreApplicationTests {
                 Integer.class);
 
         assertTrue(appliedMigrations >= 1);
+        assertEquals("banking", entityManagerFactory.getProperties().get("hibernate.default_schema"));
+    }
+
+    @Test
+    void registersTheSharedRestErrorAdvice() {
+        assertEquals(1, applicationContext.getBeansOfType(ApiExceptionHandler.class).size());
     }
 }

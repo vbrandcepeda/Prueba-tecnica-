@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-El repositorio inicia con su gobierno técnico y el incremento `TRINITY-I01-FOUNDATION`. No se deben presentar funciones bancarias como implementadas hasta que sus pruebas y evidencias existan.
+`I01-A` está integrado en `develop`. `I-01` continúa con endurecimiento técnico: coherencia Hibernate–Flyway, contratos HTTP, CI y reproducibilidad. No se deben presentar funciones bancarias como implementadas hasta que sus pruebas y evidencias existan.
 
 ## Arquitectura objetivo
 
@@ -30,8 +30,16 @@ Para detener el entorno conservando los datos locales:
 docker compose down
 ```
 
+Para verificar backend y PostgreSQL en pruebas automatizadas:
+
+```powershell
+.\backend\mvnw.cmd -f .\backend\pom.xml clean verify
+```
+
+En Linux y GitHub Actions el equivalente es `./backend/mvnw -f backend/pom.xml clean verify`. El pipeline también construye Compose y consulta Health/OpenAPI.
+
 ## Desarrollo
 
-La guía del incremento activo está en `docs/I-01-FOUNDATION.md`. El selector versionado permite relacionar requisitos, componentes, pruebas y evidencia.
+La guía del incremento activo está en `docs/I-01-FOUNDATION.md`. El selector versionado permite relacionar requisitos, componentes, pruebas y evidencia. Los contratos HTTP están en `docs/api/REST-CONVENTIONS.md` y el diseño que habilita Clientes en `docs/domain/CLIENTS-DESIGN.md`.
 
 No se versionan secretos. El enunciado original se incluye únicamente como fuente interna de trazabilidad de esta prueba.
