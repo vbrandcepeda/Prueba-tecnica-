@@ -17,6 +17,8 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate.default_schema: banking
 
 server:
   shutdown: graceful
@@ -33,7 +35,7 @@ management:
 info:
   app:
     name: Trinity Banking Core
-    increment: TRINITY-I01-A
+    increment: TRINITY-I01
 
 springdoc:
   api-docs:
