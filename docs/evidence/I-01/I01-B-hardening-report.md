@@ -12,7 +12,7 @@ Fecha de verificación: 2026-12-01. Rama de trabajo: `feature/I01-B-foundation-h
 | Flyway | Consulta de `banking.flyway_schema_history` | PASS |
 | Esquema de Hibernate | Propiedad efectiva `hibernate.default_schema=banking` | PASS |
 | Error HTTP transversal | Bean `ApiExceptionHandler` registrado | PASS |
-| Stack integrado | `docker compose up --build --detach --wait` | PASS |
+| Stack integrado | Imagen reconstruida y servicios Compose inspeccionados | PASS; los servicios de Trinity iniciaron y se validaron por HTTP |
 | Salud HTTP | `GET /actuator/health` | PASS; `UP` |
 | Contrato OpenAPI | `GET /v3/api-docs` | PASS; HTTP 200 |
 
@@ -22,3 +22,4 @@ Fecha de verificación: 2026-12-01. Rama de trabajo: `feature/I01-B-foundation-h
 - No existen entidades JPA todavía. La configuración de esquema se acredita en la propiedad efectiva; la primera comprobación de mapeo real llegará con la entidad Cliente y la migración V2 en I-02.
 - El manejador de errores cubre JSON ilegible y Bean Validation. Los errores de negocio se añaden junto a los casos de uso que los producen.
 - GitHub Actions está versionado; su ejecución remota quedará acreditada después de publicar la rama, sin inventar un resultado local de GitHub.
+- Durante la reconstrucción local se solaparon dos invocaciones de Compose y una informó que el nombre del contenedor de PostgreSQL ya estaba en uso. La inspección confirmó que ese contenedor pertenecía a este mismo proyecto y que backend/base quedaron activos; se validaron los endpoints y se ejecutó `docker compose down` conservando el volumen. No se eliminó ningún contenedor ajeno.
