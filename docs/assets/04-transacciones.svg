@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" role="img" aria-label="Motor transaccional">
+<rect width="1200" height="740" rx="16" fill="#f4f7fb"/>
+<rect width="245" height="740" rx="14" fill="#14243a"/>
+<text x="26" y="42" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#ffffff">TBC</text>
+<text x="26" y="65" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#a7bad0">BANKING CORE</text>
+<text x="31" y="129" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#c6d3e3">Inicio</text>
+<text x="31" y="183" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#c6d3e3">Clientes</text>
+<text x="31" y="237" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#c6d3e3">Cuentas</text>
+<rect x="14" y="263" width="217" height="43" rx="9" fill="#304e70"/>
+<text x="31" y="291" font-family="Arial, sans-serif" font-size="17" font-weight="600" fill="#ffffff">Transacciones</text>
+<text x="26" y="700" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#a7bad0">Entorno de demostración</text>
+<text x="275" y="48" font-family="Arial, sans-serif" font-size="29" font-weight="700" fill="#14243a">Motor transaccional</text>
+<text x="275" y="75" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#52667b">Registro y consulta de movimientos</text>
+<rect x="965" y="30" width="206" height="42" rx="9" fill="#2456a6"/>
+<text x="979" y="56" font-family="Arial, sans-serif" font-size="15" font-weight="600" fill="#ffffff">+ Registrar operación</text>
+<rect x="275" y="105" width="286" height="100" rx="9" fill="#ffffff" stroke="#dbe3ee"/>
+<text x="291" y="132" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#52667b">Consignaciones</text>
+<text x="291" y="177" font-family="Arial, sans-serif" font-size="29" font-weight="700" fill="#14243a">20</text>
+<rect x="577" y="105" width="286" height="100" rx="9" fill="#ffffff" stroke="#dbe3ee"/>
+<text x="593" y="132" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#52667b">Retiros</text>
+<text x="593" y="177" font-family="Arial, sans-serif" font-size="29" font-weight="700" fill="#14243a">12</text>
+<rect x="879" y="105" width="286" height="100" rx="9" fill="#ffffff" stroke="#dbe3ee"/>
+<text x="895" y="132" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#52667b">Transferencias</text>
+<text x="895" y="177" font-family="Arial, sans-serif" font-size="29" font-weight="700" fill="#14243a">10</text>
+<rect x="275" y="228" width="890" height="435" rx="9" fill="#ffffff" stroke="#dbe3ee"/>
+<text x="295" y="261" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#14243a">Últimos movimientos</text>
+<rect x="295" y="277" width="340" height="40" rx="9" fill="#f4f7fb" stroke="#dbe3ee"/>
+<text x="308" y="302" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#52667b">Buscar por número o nombre…</text>
+<rect x="1030" y="277" width="112" height="40" rx="9" fill="#f4f7fb" stroke="#dbe3ee"/>
+<text x="1048" y="302" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">Filtrar</text>
+<rect x="295" y="335" width="847" height="40" rx="9" fill="#eaf0f7"/>
+<text x="310" y="360" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#52667b">Operación</text>
+<text x="500" y="360" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#52667b">Cuenta / naturaleza</text>
+<text x="790" y="360" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#52667b">Monto</text>
+<text x="1000" y="360" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#52667b">Estado</text>
+<text x="310" y="412" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">TR-0001</text>
+<text x="500" y="412" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">5300000001 / Débito</text>
+<text x="790" y="412" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">$200.000</text>
+<rect x="992" y="390" width="141" height="31" rx="9" fill="#e1f0e9"/>
+<text x="1000" y="412" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#176347">Confirmada</text>
+<path d="M295 435 H1142" stroke="#dbe3ee"/>
+<text x="310" y="477" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">TR-0001</text>
+<text x="500" y="477" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">5300000002 / Crédito</text>
+<text x="790" y="477" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">$200.000</text>
+<rect x="992" y="455" width="141" height="31" rx="9" fill="#e1f0e9"/>
+<text x="1000" y="477" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#176347">Confirmada</text>
+<path d="M295 500 H1142" stroke="#dbe3ee"/>
+<text x="310" y="542" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">CO-0002</text>
+<text x="500" y="542" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">3300000001 / Crédito</text>
+<text x="790" y="542" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#14243a">$500.000</text>
+<rect x="992" y="520" width="141" height="31" rx="9" fill="#e1f0e9"/>
+<text x="1000" y="542" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#176347">Confirmada</text>
+<path d="M295 565 H1142" stroke="#dbe3ee"/>
+<text x="295" y="635" font-family="Arial, sans-serif" font-size="13" font-weight="400" fill="#52667b">3 registros de ejemplo · datos ficticios</text>
+<text x="275" y="705" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#52667b">PROTOTIPO ESTÁTICO  /  I-05 · Referencia visual, no implementación</text>
+</svg>
