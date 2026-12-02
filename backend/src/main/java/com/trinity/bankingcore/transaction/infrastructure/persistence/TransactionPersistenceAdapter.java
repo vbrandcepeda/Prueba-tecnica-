@@ -1,0 +1,54 @@
+package com.trinity.bankingcore.transaction.infrastructure.persistence;
+
+import com.trinity.bankingcore.transaction.application.port.out.TransactionRepository;
+import com.trinity.bankingcore.transaction.domain.FinancialMovement;
+import com.trinity.bankingcore.transaction.domain.FinancialOperation;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class TransactionPersistenceAdapter implements TransactionRepository {
+
+    private final SpringDataFinancialOperationRepository operations;
+    private final SpringDataFinancialMovementRepository movements;
+
+    TransactionPersistenceAdapter(
+            SpringDataFinancialOperationRepository operations,
+            SpringDataFinancialMovementRepository movements) {
+        this.operations = operations;
+        this.movements = movements;
+    }
+
+    @Override
+    public Optional<FinancialOperation> findByIdempotencyKey(String idempotencyKey) {
+        return operations.findByIdempotencyKey(idempotencyKey).map(entity ->
+                entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
+                        .map(FinancialMovementEntity::toDomain)
+                        .toList()));
+    }
+
+    @Override
+    public FinancialOperation save(FinancialOperation operation, List<FinancialMovement> movementList) {
+        FinancialOperationEntity saved = operations.saveAndFlush(FinancialOperationEntity.from(operation));
+        List<FinancialMovement> savedMovements = movementList.stream()
+                .map(movement -> movements.saveAndFlush(FinancialMovementEntity.from(movement)).toDomain())
+                .toList();
+        return saved.toDomain(savedMovements);
+    }
+
+    @Override
+    public List<FinancialOperation> findAll() {
+        return operations.findAllByOrderByOccurredAtDesc().stream()
+                .map(entity -> entity.toDomain(List.of()))
+                .toList();
+    }
+
+    @Override
+    public List<FinancialMovement> findMovementsByAccount(UUID accountId) {
+        return movements.findByAccountIdOrderByOccurredAtDesc(accountId).stream()
+                .map(FinancialMovementEntity::toDomain)
+                .toList();
+    }
+}

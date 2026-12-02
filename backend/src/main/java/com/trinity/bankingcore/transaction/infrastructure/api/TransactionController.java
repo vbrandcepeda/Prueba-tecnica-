@@ -1,0 +1,58 @@
+package com.trinity.bankingcore.transaction.infrastructure.api;
+
+import com.trinity.bankingcore.transaction.application.port.in.ManageTransactionsUseCase;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/transactions")
+@Tag(name = "Transactions", description = "Deposits, withdrawals, transfers and movement history")
+public class TransactionController {
+
+    private final ManageTransactionsUseCase transactions;
+
+    public TransactionController(ManageTransactionsUseCase transactions) {
+        this.transactions = transactions;
+    }
+
+    @PostMapping("/deposits")
+    @Operation(summary = "Deposit funds into an active account")
+    public ResponseEntity<TransactionResponse> deposit(@Valid @RequestBody TransactionRequest request) {
+        return ResponseEntity.ok(TransactionResponse.from(transactions.deposit(request.toCommand())));
+    }
+
+    @PostMapping("/withdrawals")
+    @Operation(summary = "Withdraw funds from an active account")
+    public ResponseEntity<TransactionResponse> withdraw(@Valid @RequestBody TransactionRequest request) {
+        return ResponseEntity.ok(TransactionResponse.from(transactions.withdraw(request.toCommand())));
+    }
+
+    @PostMapping("/transfers")
+    @Operation(summary = "Transfer funds atomically between two accounts")
+    public ResponseEntity<TransactionResponse> transfer(@Valid @RequestBody TransactionRequest request) {
+        return ResponseEntity.ok(TransactionResponse.from(transactions.transfer(request.toCommand())));
+    }
+
+    @GetMapping
+    @Operation(summary = "List financial operations")
+    public List<TransactionResponse> list() {
+        return transactions.list().stream().map(TransactionResponse::from).toList();
+    }
+
+    @GetMapping("/accounts/{accountId}/movements")
+    @Operation(summary = "List movements for an account")
+    public List<TransactionResponse.MovementResponse> movements(@PathVariable UUID accountId) {
+        return transactions.movementsByAccount(accountId).stream()
+                .map(TransactionResponse.MovementResponse::from).toList();
+    }
+}

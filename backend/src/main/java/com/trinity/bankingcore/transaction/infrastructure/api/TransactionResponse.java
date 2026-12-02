@@ -1,0 +1,45 @@
+package com.trinity.bankingcore.transaction.infrastructure.api;
+
+import com.trinity.bankingcore.transaction.domain.FinancialMovement;
+import com.trinity.bankingcore.transaction.domain.FinancialOperation;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+public record TransactionResponse(
+        UUID id,
+        String type,
+        UUID sourceAccountId,
+        UUID destinationAccountId,
+        BigDecimal amount,
+        String status,
+        LocalDateTime occurredAt,
+        List<MovementResponse> movements) {
+
+    public static TransactionResponse from(FinancialOperation operation) {
+        return new TransactionResponse(
+                operation.id(),
+                operation.type().name(),
+                operation.sourceAccountId(),
+                operation.destinationAccountId(),
+                operation.amount(),
+                operation.status(),
+                operation.occurredAt(),
+                operation.movements().stream().map(MovementResponse::from).toList());
+    }
+
+    public record MovementResponse(
+            UUID id,
+            UUID accountId,
+            String type,
+            BigDecimal amount,
+            BigDecimal balanceAfter,
+            LocalDateTime occurredAt) {
+        public static MovementResponse from(FinancialMovement movement) {
+            return new MovementResponse(
+                    movement.id(), movement.accountId(), movement.type().name(),
+                    movement.amount(), movement.balanceAfter(), movement.occurredAt());
+        }
+    }
+}
