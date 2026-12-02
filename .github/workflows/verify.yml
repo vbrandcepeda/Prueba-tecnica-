@@ -2,7 +2,7 @@ name: Verify Trinity Banking Core
 
 on:
   push:
-    branches: [main, develop, 'feature/**']
+    branches: [main, develop, 'feature/**', 'docs/**']
   pull_request:
     branches: [main, develop]
 
