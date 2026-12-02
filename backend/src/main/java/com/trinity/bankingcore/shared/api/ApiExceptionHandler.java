@@ -8,6 +8,7 @@ import com.trinity.bankingcore.customer.domain.CustomerAlreadyExistsException;
 import com.trinity.bankingcore.customer.domain.CustomerHasAccountsException;
 import com.trinity.bankingcore.customer.domain.CustomerNotFoundException;
 import com.trinity.bankingcore.customer.domain.CustomerValidationException;
+import com.trinity.bankingcore.transaction.domain.TransactionValidationException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -86,6 +87,13 @@ public class ApiExceptionHandler {
                 ? "account_number_conflict"
                 : "account_state_conflict";
         return problem(HttpStatus.CONFLICT, code, exception.getMessage());
+    }
+
+    @ExceptionHandler(TransactionValidationException.class)
+    ProblemDetail handleTransactionValidation(TransactionValidationException exception) {
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "validation_error", "The transaction is invalid.");
+        problem.setProperty("violations", List.of(Map.of("field", "amount", "message", exception.getMessage())));
+        return problem;
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String detail) {
