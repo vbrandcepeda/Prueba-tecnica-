@@ -21,6 +21,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.orm.jpa.JpaSystemException;
 
 /**
  * HTTP boundary for malformed requests and bean-validation failures.
@@ -101,6 +102,14 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IdempotencyConflictException.class)
     ProblemDetail handleIdempotencyConflict(IdempotencyConflictException exception) {
         return problem(HttpStatus.CONFLICT, "idempotency_conflict", exception.getMessage());
+    }
+
+    @ExceptionHandler(JpaSystemException.class)
+    ProblemDetail handleJpaSystem(JpaSystemException exception) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "database_integrity_conflict",
+                "The transaction could not be completed because a database integrity constraint was violated.");
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String detail) {

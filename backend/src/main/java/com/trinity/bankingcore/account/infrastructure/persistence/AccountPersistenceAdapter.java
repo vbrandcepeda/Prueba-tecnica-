@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.stereotype.Repository;
+import java.sql.SQLException;
 
 @Repository
 class AccountPersistenceAdapter implements AccountRepository, CustomerAccountReferenceChecker {
@@ -24,7 +26,23 @@ class AccountPersistenceAdapter implements AccountRepository, CustomerAccountRef
         try {
             return repository.saveAndFlush(AccountEntity.from(account)).toDomain();
         } catch (DataIntegrityViolationException exception) {
-            throw new AccountNumberAlreadyExistsException();
+            Throwable root = exception.getMostSpecificCause();
+            if (root instanceof SQLException sqlException) {
+                String state = sqlException.getSQLState();
+                if ("23505".equals(state)) {
+                    throw new AccountNumberAlreadyExistsException();
+                }
+                if ("23503".equals(state)) {
+                    throw new com.trinity.bankingcore.account.domain.AccountStateException(
+                            "The account violates a referenced customer integrity constraint");
+                }
+                if ("23514".equals(state)) {
+                    throw new com.trinity.bankingcore.account.domain.AccountValidationException(
+                            "balance", "The account violates a financial integrity constraint");
+                }
+            }
+            throw new com.trinity.bankingcore.account.domain.AccountStateException(
+                    "The account could not be persisted due to a database integrity constraint");
         }
     }
 

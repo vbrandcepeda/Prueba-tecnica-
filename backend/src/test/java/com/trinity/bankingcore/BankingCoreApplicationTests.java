@@ -403,6 +403,49 @@ class BankingCoreApplicationTests {
     }
 
     @Test
+    void controlledDatabaseFailureAfterSourceDebitRollsBackBothBalances() throws Exception {
+        UUID customerId = createCustomer("806");
+        UUID sourceId = createAccount(customerId, "SAVINGS");
+        UUID destinationId = createAccount(customerId, "CHECKING");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), sourceId, null, "100.00", "deposit-before-trigger"))
+                .andExpect(status().isOk());
+
+        jdbcTemplate.execute("""
+                CREATE OR REPLACE FUNCTION banking.test_fail_destination_update()
+                RETURNS trigger AS $$
+                BEGIN
+                    IF NEW.id = '%s'::uuid THEN
+                        RAISE EXCEPTION 'forced destination update failure';
+                    END IF;
+                    RETURN NEW;
+                END;
+                $$ LANGUAGE plpgsql
+                """.formatted(destinationId));
+        jdbcTemplate.execute("""
+                CREATE TRIGGER test_force_destination_update
+                BEFORE UPDATE ON banking.accounts
+                FOR EACH ROW EXECUTE FUNCTION banking.test_fail_destination_update()
+                """);
+        try {
+            mockMvc.perform(transactionRequest(
+                            post("/api/v1/transactions/transfers"), sourceId,
+                            destinationId, "25.00", "transfer-trigger-rollback"))
+                    .andExpect(status().isConflict());
+        } finally {
+            jdbcTemplate.execute("DROP TRIGGER IF EXISTS test_force_destination_update ON banking.accounts");
+            jdbcTemplate.execute("DROP FUNCTION IF EXISTS banking.test_fail_destination_update()");
+        }
+
+        BigDecimal sourceBalance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, sourceId);
+        BigDecimal destinationBalance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, destinationId);
+        assertEquals(0, new BigDecimal("100.00").compareTo(sourceBalance));
+        assertEquals(0, BigDecimal.ZERO.compareTo(destinationBalance));
+    }
+
+    @Test
     void concurrentWithdrawalsSerializeAndNeverMakeSavingsNegative() throws Exception {
         UUID customerId = createCustomer("804");
         UUID accountId = createAccount(customerId, "SAVINGS");

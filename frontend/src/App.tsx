@@ -1,33 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from './api'
 import type { Account, Customer, Operation } from './api'
+import { formatMoney, parseMoney, sumMoney } from './money'
 import './App.css'
 
 type Section = 'dashboard' | 'customers' | 'accounts' | 'transactions'
 
-const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 2 })
-
-function toCents(value: string | number): bigint {
-  const text = String(value).trim()
-  const [integer, fraction = ''] = text.split('.')
-  return BigInt(integer || '0') * 100n + BigInt((fraction + '00').slice(0, 2))
-}
-
-function formatCOP(value: string | number): string {
-  const cents = toCents(value)
-  const negative = cents < 0n
-  const absolute = negative ? -cents : cents
-  const text = `${absolute / 100n}.${(absolute % 100n).toString().padStart(2, '0')}`
-  return money.format(Number(`${negative ? '-' : ''}${text}`))
-}
-
-function formatCents(cents: bigint): string {
-  const negative = cents < 0n
-  const absolute = negative ? -cents : cents
-  const text = `${absolute / 100n}.${(absolute % 100n).toString().padStart(2, '0')}`
-  return money.format(Number(`${negative ? '-' : ''}${text}`))
-}
 
 function App() {
   const [section, setSection] = useState<Section>('dashboard')
@@ -39,6 +18,11 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
+  const intentKeys = useRef<Record<'deposit' | 'withdraw' | 'transfer', string>>({
+    deposit: '',
+    withdraw: '',
+    transfer: '',
+  })
 
   async function refresh() {
     setLoading(true)
@@ -79,7 +63,7 @@ function App() {
   }, [])
 
   const totalBalance = useMemo(
-    () => accounts.reduce((sum, account) => sum + toCents(account.balance), 0n),
+    () => sumMoney(accounts.map(account => parseMoney(account.balance))),
     [accounts],
   )
 
@@ -149,7 +133,10 @@ function App() {
     const formElement = event.currentTarget
     const form = new FormData(formElement)
     const amount = String(form.get('amount'))
-    const key = `${kind}-${crypto.randomUUID()}`
+    if (!intentKeys.current[kind]) {
+      intentKeys.current[kind] = `${kind}-${crypto.randomUUID()}`
+    }
+    const key = intentKeys.current[kind]
     try {
       if (kind === 'deposit') {
         await api.transactions.deposit({ accountId: String(form.get('accountId')), amount, idempotencyKey: key })
@@ -165,6 +152,7 @@ function App() {
       }
       setMessage('Operación confirmada.')
       formElement.reset()
+      intentKeys.current[kind] = ''
       await refresh()
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'La operación fue rechazada')
@@ -242,7 +230,7 @@ function Dashboard({ customers, accounts, operations, totalBalance }: {
       <section className="cards">
         <article><span>Clientes registrados</span><strong>{customers.length}</strong></article>
         <article><span>Cuentas activas</span><strong>{accounts.filter(account => account.status === 'ACTIVE').length}</strong></article>
-        <article><span>Saldo total</span><strong>{formatCents(totalBalance)}</strong></article>
+        <article><span>Saldo total</span><strong>{formatMoney(totalBalance)}</strong></article>
         <article><span>Operaciones</span><strong>{operations.length}</strong></article>
       </section>
       <section className="panel">
@@ -334,7 +322,7 @@ function Accounts({ accounts, customers, createAccount, refresh, setMessage, set
             <tbody>{accounts.map(account => <tr key={account.id}>
               <td>{account.number}</td><td>{account.type === 'SAVINGS' ? 'Ahorros' : 'Corriente'}</td>
               <td><span className={`status ${account.status.toLowerCase()}`}>{account.status}</span></td>
-              <td>{formatCOP(account.balance)}</td><td>{formatCOP(account.availableBalance)}</td>
+              <td>{formatMoney(parseMoney(account.balance))}</td><td>{formatMoney(parseMoney(account.availableBalance))}</td>
               <td>
                 {account.status === 'INACTIVE'
                   ? <button onClick={() => void accountAction(account.id, 'activate')}>Activar</button>
@@ -386,7 +374,7 @@ function OperationsTable({ operations }: { operations: Operation[] }) {
       <td>{labels[operation.type]}</td>
       <td>{operation.sourceAccountId?.slice(0, 8) || '—'}</td>
       <td>{operation.destinationAccountId?.slice(0, 8) || '—'}</td>
-      <td>{formatCOP(operation.amount)}</td>
+      <td>{formatMoney(parseMoney(operation.amount))}</td>
       <td><span className="status active">{operation.status}</span></td>
     </tr>)}</tbody></table></div>
 }
