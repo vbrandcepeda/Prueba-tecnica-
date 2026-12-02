@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-I-01 a I-05 están integrados y v0.5.2 está publicado. GATE-05-R2 mantiene una matriz final de aceptación y detiene I-06/I-07 hasta revisión humana.
+I-01 a I-05 están integrados. El incremento final I-06/I-07 prepara el candidato `v0.9.0-rc.1`; la aceptación humana antecede a `v1.0.0`.
 
 ## Arquitectura objetivo
 
