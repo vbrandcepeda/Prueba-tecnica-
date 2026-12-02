@@ -6,6 +6,7 @@ import com.trinity.bankingcore.transaction.domain.FinancialOperation;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.EntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
@@ -14,12 +15,22 @@ class TransactionPersistenceAdapter implements TransactionRepository {
 
     private final SpringDataFinancialOperationRepository operations;
     private final SpringDataFinancialMovementRepository movements;
+    private final EntityManager entityManager;
 
     TransactionPersistenceAdapter(
             SpringDataFinancialOperationRepository operations,
-            SpringDataFinancialMovementRepository movements) {
+            SpringDataFinancialMovementRepository movements,
+            EntityManager entityManager) {
         this.operations = operations;
         this.movements = movements;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    public void acquireIdempotencyLock(String idempotencyKey) {
+        entityManager.createNativeQuery("select pg_advisory_xact_lock(hashtext(:key))")
+                .setParameter("key", idempotencyKey)
+                .getSingleResult();
     }
 
     @Override

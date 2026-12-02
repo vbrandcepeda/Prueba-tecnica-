@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-I-01 a I-05 están integrados hasta `v0.5.0`. GATE-05-R remedia integridad financiera e interfaz en `feature/GATE05-integral-remediation`, con versión objetivo `v0.5.1`.
+I-01 a I-05 están integrados y v0.5.1 acreditada parcialmente. GATE-05-R2 es el residual hardening activo, con versión objetivo propuesta `v0.5.2`.
 
 ## Arquitectura objetivo
 

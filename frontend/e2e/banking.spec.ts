@@ -7,3 +7,67 @@ test('loads the integrated administrative frontend', async ({ page }) => {
   await page.getByRole('button', { name: 'Clientes' }).click()
   await expect(page.getByRole('heading', { name: 'Gestión de clientes' })).toBeVisible()
 })
+
+test('executes the complete financial acceptance circuit', async ({ page }) => {
+  const suffix = Date.now().toString().slice(-6)
+  const customerName = `Residual${suffix}`
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Clientes' }).click()
+  await page.getByLabel('Número').fill(`99${suffix}`)
+  await page.getByLabel('Nombres').fill(customerName)
+  await page.getByLabel('Apellido').fill('User')
+  await page.getByLabel('Correo').fill('residual@example.com')
+  await page.getByLabel('Fecha de nacimiento').fill('1990-01-01')
+  await page.getByRole('button', { name: 'Registrar' }).click()
+  await expect(page.getByText(new RegExp(`${customerName} User`))).toBeVisible()
+
+  await page.getByRole('button', { name: 'Cuentas' }).click()
+  await page.getByLabel('Titular').selectOption({ label: `${customerName} User` })
+  await page.getByLabel('Tipo').selectOption('SAVINGS')
+  await page.getByRole('button', { name: 'Crear cuenta' }).click()
+  await expect(page.getByRole('heading', { name: /Cuentas \(\d+\)/ })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Ahorros' }).first()).toBeVisible()
+
+  await page.getByLabel('Titular').selectOption({ label: `${customerName} User` })
+  await page.getByLabel('Tipo').selectOption('CHECKING')
+  await page.getByRole('button', { name: 'Crear cuenta' }).click()
+  await expect(page.getByRole('cell', { name: 'Corriente' }).first()).toBeVisible()
+
+  const customersResponse = await page.request.get('/api/v1/customers')
+  const customers = await customersResponse.json() as Array<{ id: string; firstNames: string }>
+  const customer = customers.find(row => row.firstNames === customerName)
+  expect(customer).toBeTruthy()
+  const accountRowsResponse = await page.request.get('/api/v1/accounts')
+  const accountRows = await accountRowsResponse.json() as Array<{ id: string; customerId: string; number: string; type: 'SAVINGS' | 'CHECKING' }>
+  const savings = accountRows.find(row => row.customerId === customer?.id && row.type === 'SAVINGS')
+  const checking = accountRows.find(row => row.customerId === customer?.id && row.type === 'CHECKING')
+  expect(savings).toBeTruthy()
+  expect(checking).toBeTruthy()
+
+  await page.getByRole('button', { name: 'Transacciones' }).click()
+  const deposit = page.locator('section').filter({ hasText: 'Consignación' }).first()
+  await deposit.getByLabel('Cuenta').selectOption({ label: savings?.number })
+  await deposit.getByLabel('Monto').fill('1000000')
+  await deposit.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page.getByText('Operación confirmada.')).toBeVisible()
+
+  const transfer = page.locator('section').filter({ hasText: 'Transferencia' }).first()
+  await transfer.getByLabel('Origen').selectOption({ label: savings?.number })
+  await transfer.getByLabel('Destino').selectOption({ label: checking?.number })
+  await transfer.getByLabel('Monto').fill('300000')
+  await transfer.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page.getByText('Operación confirmada.')).toBeVisible()
+
+  const withdrawal = page.locator('section').filter({ hasText: 'Retiro' }).first()
+  await withdrawal.getByLabel('Cuenta').selectOption({ label: checking?.number })
+  await withdrawal.getByLabel('Monto').fill('100000')
+  await withdrawal.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(page.getByText('Operación confirmada.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Cuentas' }).click()
+  const accountsResponse = await page.request.get('/api/v1/accounts')
+  expect(accountsResponse.ok()).toBeTruthy()
+  const accounts = await accountsResponse.json() as Array<{ balance: string }>
+  expect(accounts.some(account => account.balance === '700000.00')).toBeTruthy()
+  expect(accounts.some(account => account.balance === '200000.00')).toBeTruthy()
+})

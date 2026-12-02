@@ -47,6 +47,7 @@ public class TransactionService implements ManageTransactionsUseCase {
     public FinancialOperation deposit(TransactionCommand command) {
         BigDecimal amount = validateAmount(command.amount());
         String hash = fingerprint(OperationType.DEPOSIT, command.sourceAccountId(), null, amount);
+        lockIdempotency(command.idempotencyKey());
         FinancialOperation existing = findIdempotent(command.idempotencyKey());
         if (existing != null) {
             verifyFingerprint(existing, hash);
@@ -70,6 +71,7 @@ public class TransactionService implements ManageTransactionsUseCase {
     public FinancialOperation withdraw(TransactionCommand command) {
         BigDecimal amount = validateAmount(command.amount());
         String hash = fingerprint(OperationType.WITHDRAWAL, command.sourceAccountId(), null, amount);
+        lockIdempotency(command.idempotencyKey());
         FinancialOperation existing = findIdempotent(command.idempotencyKey());
         if (existing != null) {
             verifyFingerprint(existing, hash);
@@ -100,6 +102,7 @@ public class TransactionService implements ManageTransactionsUseCase {
         }
         String hash = fingerprint(OperationType.TRANSFER,
                 command.sourceAccountId(), command.destinationAccountId(), amount);
+        lockIdempotency(command.idempotencyKey());
         FinancialOperation existing = findIdempotent(command.idempotencyKey());
         if (existing != null) {
             verifyFingerprint(existing, hash);
@@ -151,6 +154,12 @@ public class TransactionService implements ManageTransactionsUseCase {
             throw new TransactionValidationException("Account is required");
         }
         return accounts.findByIdForUpdate(id).orElseThrow(() -> new AccountNotFoundException(id));
+    }
+
+    private void lockIdempotency(String idempotencyKey) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            transactions.acquireIdempotencyLock(normalizedKey(idempotencyKey));
+        }
     }
 
     private FinancialOperation findIdempotent(String idempotencyKey) {

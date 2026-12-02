@@ -78,29 +78,33 @@ public class AccountService implements ManageAccountsUseCase {
 
     @Override
     public Account updateGmfExempt(UUID id, boolean gmfExempt) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.updateGmfExempt(gmfExempt, clock);
         return accounts.saveAdministrative(account);
     }
 
     @Override
     public Account activate(UUID id) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.activate(clock);
         return accounts.saveAdministrative(account);
     }
 
     @Override
     public Account inactivate(UUID id) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.inactivate(clock);
         return accounts.saveAdministrative(account);
     }
 
     @Override
     public Account cancel(UUID id) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.cancel(clock);
         return accounts.saveAdministrative(account);
+    }
+
+    private Account lockAccount(UUID id) {
+        return accounts.findByIdForUpdate(id).orElseThrow(() -> new AccountNotFoundException(id));
     }
 }
