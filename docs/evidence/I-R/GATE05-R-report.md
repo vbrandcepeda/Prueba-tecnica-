@@ -38,6 +38,11 @@
 | Health | PASS; `UP` |
 | Frontend HTTP | PASS; 200 |
 
+## Integración y versionamiento
+
+- Pull Request #8 integrado con merge commit `a8eaefd75618813896f0d6c1b02b3cc8b19734ec`.
+- El SHA integrado requiere una ejecución posterior en `develop` antes de acreditar `v0.5.1`.
+
 ## Limitaciones abiertas
 
 - La cobertura de ramas no alcanza el objetivo interno de 80%; no se presenta como requisito obligatorio Trinity.
