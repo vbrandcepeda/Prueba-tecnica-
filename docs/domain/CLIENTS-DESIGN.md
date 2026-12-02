@@ -10,10 +10,12 @@ Registrar y administrar clientes adultos. El módulo no administra productos ni 
 |---|---|
 | `id` | UUID técnico generado por el sistema |
 | Tipo y número de identificación | Obligatorios; la combinación será única |
-| Nombres y apellidos | Obligatorios, mínimo dos caracteres |
-| Correo | Validación de formato cuando se suministre |
+| Nombres y apellido | Obligatorios, mínimo dos caracteres |
+| Correo | Opcional; validación de formato cuando se suministre |
 | Fecha de nacimiento | Persona de 18 años o más al crear y actualizar |
-| Creado / última modificación | Auditados por la aplicación |
+| Creado / última modificación | Generados automáticamente; no acepta valores del cliente |
+
+La API usa los campos JSON `identificationType`, `identificationNumber`, `firstNames`, `lastName`, `email` y `birthDate`. La respuesta agrega `id`, `createdAt` y `updatedAt`. La migración V2 crea la tabla `banking.customers` con unicidad de tipo/número de identificación y restricciones de longitud para nombres y apellido; V1 permanece intacta.
 
 ## Casos de uso y contratos
 

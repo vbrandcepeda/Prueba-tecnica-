@@ -3,11 +3,12 @@ project:
   name: Trinity Banking Core
   target_version: v1.0.0
 increment:
-  id: I-01
-  status: IN_PROGRESS
+  id: I-02
+  status: READY_FOR_INTEGRATION
+  version: v0.2.0
   evolution:
-    decision: I-01 is a continuous technical foundation; I01-A, B and C are work blocks, not administrative stops.
-    recorded_in: docs/I-01-FOUNDATION.md
+    decision: I-01 is integrated as v0.1.0; I-02 implements customer management in consecutive work blocks.
+    recorded_in: docs/domain/CLIENTS-DESIGN.md
   tags:
   - id: I01-A
     tag: v0.1.0-alpha.1
@@ -19,13 +20,13 @@ increment:
     tag: v0.1.0-alpha.2
     technical_check: hardening-and-reproducibility
     branch: feature/I01-B-foundation-hardening
-    status: IN_PROGRESS
-    sha: null
+    status: INTEGRATED
+    sha: 8591c9f
   - id: I01-C
     tag: v0.1.0
     technical_check: final-foundation-verification
-    status: NOT_STARTED
-    sha: null
+    status: INTEGRATED
+    sha: 8591c9f
 components:
 - id: CMP-01
   name: Clientes
@@ -48,9 +49,9 @@ requirements:
     correo, nacimiento y fechas
   increment: I-02
   test: CLI-01 alta completa
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
   component: CMP-01
   deliverables:
   - ENT-03
@@ -61,9 +62,9 @@ requirements:
   description: Actualizar datos y calcular última modificación
   increment: I-02
   test: CLI-02 actualización
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
   component: CMP-01
   deliverables:
   - ENT-03
@@ -74,9 +75,9 @@ requirements:
   description: Eliminar cliente permitido
   increment: I-02
   test: CLI-03 eliminación
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
   component: CMP-01
   deliverables:
   - ENT-03
@@ -88,9 +89,9 @@ requirements:
     nacimiento
   increment: I-02
   test: CLI-04 límites de edad
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
   component: CMP-01
   deliverables:
   - ENT-03
@@ -114,9 +115,9 @@ requirements:
   description: Fecha de creación automática
   increment: I-02
   test: CLI-06 fecha
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
   component: CMP-01
   deliverables:
   - ENT-03
@@ -127,9 +128,9 @@ requirements:
   description: Correo válido
   increment: I-02
   test: CLI-07 formato
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
   component: CMP-01
   deliverables:
   - ENT-03
@@ -140,9 +141,9 @@ requirements:
   description: Nombres y apellido de mínimo dos caracteres
   increment: I-02
   test: CLI-08 longitud
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
   component: CMP-01
   deliverables:
   - ENT-03
@@ -594,9 +595,9 @@ acceptance:
 - id: G14
   description: CI
   evidence_required: run verde para SHA evaluado
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: a161eb2c9304022f455d71170308e0f0c0051eb3
+  artifact: https://github.com/vbrandcepeda/Prueba-tecnica-/actions/runs/46893484587
 - id: G15
   description: Arquitectura
   evidence_required: pruebas aplicables y revisión; módulos ausentes N/A justificado
@@ -636,12 +637,12 @@ deliverables:
   description: Backend financiero REST
   path: backend/
   i01_contribution: plataforma ejecutable
-  status: NOT_STARTED
+  status: IN_PROGRESS
 - id: ENT-04
   description: Base de datos financiera
   path: backend/src/main/resources/db/migration/
   i01_contribution: V1 y motor
-  status: NOT_STARTED
+  status: IN_PROGRESS
 - id: ENT-05
   description: Frontend administrativo
   path: frontend/
@@ -656,17 +657,17 @@ deliverables:
   description: Pruebas y cobertura
   path: backend/src/test/
   i01_contribution: calidad de fundación
-  status: NOT_STARTED
+  status: IN_PROGRESS
 - id: ENT-08
   description: Git y CI
   path: .github/workflows/; historial
   i01_contribution: ramas, tags, pipeline
-  status: NOT_STARTED
+  status: DONE
 - id: ENT-09
   description: Expediente de evidencias
   path: docs/evidence/
   i01_contribution: expediente I-01
-  status: NOT_STARTED
+  status: IN_PROGRESS
 - id: ENT-10
   description: Manual y sustentación
   path: README.md; docs/delivery/

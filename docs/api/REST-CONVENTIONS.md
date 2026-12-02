@@ -31,4 +31,4 @@ La infraestructura incluye `ApiExceptionHandler` para JSON inválido y Bean Vali
 }
 ```
 
-Los errores `customer_not_found` y `customer_has_accounts` se incorporarán con los casos de uso que los puedan producir; no se declaran excepciones ficticias en la fundación.
+Los errores `customer_not_found` y `customer_already_exists` se emiten por los casos de uso de I-02. `customer_has_accounts` y su conflicto HTTP 409 se incorporarán en I-03, junto con la relación real a productos; no se declara una excepción ficticia antes de que exista ese caso de uso.

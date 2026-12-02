@@ -1,9 +1,11 @@
 package com.trinity.bankingcore.shared.api;
 
+import com.trinity.bankingcore.customer.domain.CustomerAlreadyExistsException;
+import com.trinity.bankingcore.customer.domain.CustomerNotFoundException;
+import com.trinity.bankingcore.customer.domain.CustomerValidationException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -33,6 +35,25 @@ public class ApiExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ProblemDetail handleMalformedRequest(HttpMessageNotReadableException exception) {
         return problem(HttpStatus.BAD_REQUEST, "malformed_request", "The request body cannot be read.");
+    }
+
+    @ExceptionHandler(CustomerValidationException.class)
+    ProblemDetail handleCustomerValidation(CustomerValidationException exception) {
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "validation_error", "One or more fields are invalid.");
+        problem.setProperty("violations", List.of(Map.of(
+                "field", exception.getField(),
+                "message", exception.getMessage())));
+        return problem;
+    }
+
+    @ExceptionHandler(CustomerNotFoundException.class)
+    ProblemDetail handleCustomerNotFound(CustomerNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, "customer_not_found", exception.getMessage());
+    }
+
+    @ExceptionHandler(CustomerAlreadyExistsException.class)
+    ProblemDetail handleCustomerConflict(CustomerAlreadyExistsException exception) {
+        return problem(HttpStatus.CONFLICT, "customer_already_exists", exception.getMessage());
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String detail) {
