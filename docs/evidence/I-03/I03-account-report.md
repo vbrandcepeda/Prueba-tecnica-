@@ -14,6 +14,8 @@ Rama: `feature/I03-account-management`. Base: `develop` integrado en `9ce9e60`; 
 
 `backend/mvnw.cmd -f backend/pom.xml clean verify` aprobó **25 pruebas**, con 0 fallos, 0 errores y 0 omitidas.
 
+`docker compose up --build --detach --wait` dejó backend y PostgreSQL en estado `healthy`; `GET /actuator/health` devolvió `UP`, `GET /v3/api-docs` devolvió HTTP 200 y declaró `/api/v1/accounts`. El entorno se detuvo con `docker compose down`, preservando el volumen local.
+
 | Capa | Cobertura acreditada |
 |---|---|
 | Dominio | Prefijos, números, saldo inicial, estados y cancelación con saldo cero |
