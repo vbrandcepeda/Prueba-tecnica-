@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,9 +61,36 @@ public class TransactionController {
     }
 
     @GetMapping("/accounts/{accountId}/statement")
-    @Operation(summary = "Get account statement with opening and closing balances")
-    public AccountStatementResponse statement(@PathVariable UUID accountId) {
-        return AccountStatementResponse.from(transactions.statement(accountId));
+    @Operation(summary = "Get account statement with optional period")
+    public AccountStatementResponse statement(
+            @PathVariable UUID accountId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime to) {
+        if (from == null && to == null) {
+            return AccountStatementResponse.from(transactions.statement(accountId));
+        }
+        if (from != null && to != null && to.isBefore(from)) {
+            throw new com.trinity.bankingcore.transaction.domain.TransactionValidationException(
+                    "Statement end date must not be before start date");
+        }
+        return AccountStatementResponse.from(transactions.statement(accountId, from, to));
+    }
+
+    @PostMapping("/{operationId}/reverse")
+    @Operation(summary = "Create an auditable compensation for a confirmed operation")
+    public ResponseEntity<TransactionResponse> reverse(
+            @PathVariable UUID operationId,
+            @RequestBody ReverseRequest request) {
+        return ResponseEntity.ok(TransactionResponse.from(
+                transactions.reverse(operationId, request.idempotencyKey())));
+    }
+
+    public record ReverseRequest(
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Size(max = 100)
+            String idempotencyKey) {
     }
 
     public record AccountStatementResponse(

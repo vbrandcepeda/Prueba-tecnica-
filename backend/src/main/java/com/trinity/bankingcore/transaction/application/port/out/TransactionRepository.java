@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface TransactionRepository {
+    Optional<FinancialOperation> findById(UUID id);
+    boolean existsCorrectionOf(UUID originalOperationId);
     void acquireIdempotencyLock(String idempotencyKey);
     Optional<FinancialOperation> findByIdempotencyKey(String idempotencyKey);
     FinancialOperation save(FinancialOperation operation, List<FinancialMovement> movements);

@@ -532,6 +532,41 @@ class BankingCoreApplicationTests {
     }
 
     @Test
+    void reversalCreatesCompensationWithoutDeletingOriginalOperation() throws Exception {
+        UUID customerId = createCustomer("810");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"),
+                        accountId, null, "125.25", "original-for-reversal"))
+                .andExpect(status().isOk());
+        UUID operationId = jdbcTemplate.queryForObject(
+                "select id from banking.financial_operations where idempotency_key = 'original-for-reversal'",
+                UUID.class);
+
+        mockMvc.perform(post("/api/v1/transactions/{operationId}/reverse", operationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idempotencyKey":"reversal-12525"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("WITHDRAWAL"));
+
+        mockMvc.perform(post("/api/v1/transactions/{operationId}/reverse", operationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idempotencyKey":"reversal-duplicate"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        Integer operations = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations", Integer.class);
+        assertEquals(0, new BigDecimal("0.00").compareTo(balance));
+        assertEquals(2, operations);
+    }
+
+    @Test
     void concurrentWithdrawalsSerializeAndNeverMakeSavingsNegative() throws Exception {
         UUID customerId = createCustomer("804");
         UUID accountId = createAccount(customerId, "SAVINGS");

@@ -34,6 +34,18 @@ class TransactionPersistenceAdapter implements TransactionRepository {
     }
 
     @Override
+    public Optional<FinancialOperation> findById(UUID id) {
+        return operations.findById(id).map(entity ->
+                entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
+                        .map(FinancialMovementEntity::toDomain).toList()));
+    }
+
+    @Override
+    public boolean existsCorrectionOf(UUID originalOperationId) {
+        return operations.existsByCorrectionOfOperationId(originalOperationId);
+    }
+
+    @Override
     public Optional<FinancialOperation> findByIdempotencyKey(String idempotencyKey) {
         return operations.findByIdempotencyKey(idempotencyKey).map(entity ->
                 entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface SpringDataFinancialOperationRepository extends JpaRepository<FinancialOperationEntity, UUID> {
     Optional<FinancialOperationEntity> findByIdempotencyKey(String idempotencyKey);
     List<FinancialOperationEntity> findAllByOrderByOccurredAtDesc();
+    boolean existsByCorrectionOfOperationId(UUID originalOperationId);
 }
 
 interface SpringDataFinancialMovementRepository extends JpaRepository<FinancialMovementEntity, UUID> {

@@ -3,12 +3,12 @@ project:
   name: Trinity Banking Core
   target_version: v1.0.0
 increment:
-  id: GATE-05-R2
+  id: I-06-I07-FINAL
   status: IN_PROGRESS
-  version: v0.5.2
+  version: v0.9.0-rc.1
   evolution:
-    decision: GATE-05-R2 closes residual P0 and P1 evidence gaps before human acceptance.
-    recorded_in: docs/evidence/I-R/GATE05-R2-report.md
+    decision: Final engineering consolidates I-06 and I-07, preserving a human acceptance gate before v1.0.0.
+    recorded_in: docs/evidence/I-FINAL/FINAL-EXCELLENCE-REPORT.md
   tags:
   - id: I01-A
     tag: v0.1.0-alpha.1
