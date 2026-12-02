@@ -6,6 +6,7 @@ import com.trinity.bankingcore.transaction.domain.FinancialOperation;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -31,11 +32,15 @@ class TransactionPersistenceAdapter implements TransactionRepository {
 
     @Override
     public FinancialOperation save(FinancialOperation operation, List<FinancialMovement> movementList) {
-        FinancialOperationEntity saved = operations.saveAndFlush(FinancialOperationEntity.from(operation));
-        List<FinancialMovement> savedMovements = movementList.stream()
-                .map(movement -> movements.saveAndFlush(FinancialMovementEntity.from(movement)).toDomain())
-                .toList();
-        return saved.toDomain(savedMovements);
+        try {
+            FinancialOperationEntity saved = operations.saveAndFlush(FinancialOperationEntity.from(operation));
+            List<FinancialMovement> savedMovements = movementList.stream()
+                    .map(movement -> movements.saveAndFlush(FinancialMovementEntity.from(movement)).toDomain())
+                    .toList();
+            return saved.toDomain(savedMovements);
+        } catch (DataIntegrityViolationException exception) {
+            throw new com.trinity.bankingcore.transaction.domain.IdempotencyConflictException();
+        }
     }
 
     @Override

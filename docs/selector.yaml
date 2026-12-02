@@ -3,12 +3,12 @@ project:
   name: Trinity Banking Core
   target_version: v1.0.0
 increment:
-  id: I-05
+  id: GATE-05-R
   status: IN_PROGRESS
-  version: v0.5.0
+  version: v0.5.1
   evolution:
-    decision: I-05 adds a real React and TypeScript administrative frontend over the integrated financial API.
-    recorded_in: docs/evidence/I-05/I05-frontend-report.md
+    decision: GATE-05-R remediates financial integrity, decimal precision and frontend completeness before human acceptance.
+    recorded_in: docs/evidence/I-R/GATE05-R-report.md
   tags:
   - id: I01-A
     tag: v0.1.0-alpha.1

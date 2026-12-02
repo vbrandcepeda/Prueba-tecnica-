@@ -16,8 +16,8 @@ export type Account = {
   number: string
   type: 'SAVINGS' | 'CHECKING'
   status: 'ACTIVE' | 'INACTIVE' | 'CANCELLED'
-  balance: number
-  availableBalance: number
+  balance: string
+  availableBalance: string
   gmfExempt: boolean
   createdAt: string
   updatedAt: string
@@ -28,7 +28,7 @@ export type Operation = {
   type: 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER'
   sourceAccountId?: string
   destinationAccountId?: string
-  amount: number
+  amount: string
   status: string
   occurredAt: string
   movements: Movement[]
@@ -38,8 +38,8 @@ export type Movement = {
   id: string
   accountId: string
   type: 'DEBIT' | 'CREDIT'
-  amount: number
-  balanceAfter: number
+  amount: string
+  balanceAfter: string
   occurredAt: string
 }
 
@@ -59,21 +59,33 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   customers: {
     list: () => request<Customer[]>('/v1/customers'),
+    get: (id: string) => request<Customer>(`/v1/customers/${id}`),
     create: (body: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>) =>
       request<Customer>('/v1/customers', { method: 'POST', body: JSON.stringify(body) }),
+    update: (id: string, body: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>) =>
+      request<Customer>(`/v1/customers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
     delete: (id: string) => request<void>(`/v1/customers/${id}`, { method: 'DELETE' }),
   },
   accounts: {
     list: () => request<Account[]>('/v1/accounts'),
     create: (body: { customerId: string; type: 'SAVINGS' | 'CHECKING'; gmfExempt: boolean }) =>
       request<Account>('/v1/accounts', { method: 'POST', body: JSON.stringify(body) }),
+    get: (id: string) => request<Account>(`/v1/accounts/${id}`),
+    updateGmf: (id: string, gmfExempt: boolean) =>
+      request<Account>(`/v1/accounts/${id}`, { method: 'PUT', body: JSON.stringify({ gmfExempt }) }),
+    activate: (id: string) =>
+      request<Account>(`/v1/accounts/${id}/activate`, { method: 'POST' }),
+    inactivate: (id: string) =>
+      request<Account>(`/v1/accounts/${id}/inactivate`, { method: 'POST' }),
+    cancel: (id: string) =>
+      request<Account>(`/v1/accounts/${id}/cancel`, { method: 'POST' }),
   },
   transactions: {
-    deposit: (body: { accountId: string; amount: number; idempotencyKey: string }) =>
+    deposit: (body: { accountId: string; amount: string; idempotencyKey: string }) =>
       request<Operation>('/v1/transactions/deposits', { method: 'POST', body: JSON.stringify(body) }),
-    withdraw: (body: { accountId: string; amount: number; idempotencyKey: string }) =>
+    withdraw: (body: { accountId: string; amount: string; idempotencyKey: string }) =>
       request<Operation>('/v1/transactions/withdrawals', { method: 'POST', body: JSON.stringify(body) }),
-    transfer: (body: { sourceAccountId: string; destinationAccountId: string; amount: number; idempotencyKey: string }) =>
+    transfer: (body: { sourceAccountId: string; destinationAccountId: string; amount: string; idempotencyKey: string }) =>
       request<Operation>('/v1/transactions/transfers', { method: 'POST', body: JSON.stringify(body) }),
     list: () => request<Operation[]>('/v1/transactions'),
     movements: (accountId: string) =>

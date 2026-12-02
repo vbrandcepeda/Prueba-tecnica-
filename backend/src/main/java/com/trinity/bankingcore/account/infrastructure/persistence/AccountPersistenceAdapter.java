@@ -29,6 +29,20 @@ class AccountPersistenceAdapter implements AccountRepository, CustomerAccountRef
     }
 
     @Override
+    public Account saveAdministrative(Account account) {
+        AccountEntity entity = repository.findById(account.getId()).orElseThrow();
+        entity.applyAdministrativeChange(account);
+        return repository.saveAndFlush(entity).toDomain();
+    }
+
+    @Override
+    public Account saveBalances(Account account) {
+        AccountEntity entity = repository.findById(account.getId()).orElseThrow();
+        entity.applyBalanceChange(account);
+        return repository.saveAndFlush(entity).toDomain();
+    }
+
+    @Override
     public Optional<Account> findById(UUID id) {
         return repository.findById(id).map(AccountEntity::toDomain);
     }

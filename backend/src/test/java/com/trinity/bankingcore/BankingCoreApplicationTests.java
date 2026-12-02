@@ -228,7 +228,7 @@ class BankingCoreApplicationTests {
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.number").value(org.hamcrest.Matchers.matchesPattern("53\\d{8}")))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.balance").value(0))
+                .andExpect(jsonPath("$.balance").value("0.00"))
                 .andExpect(jsonPath("$.gmfExempt").value(true))
                 .andReturn();
         UUID accountId = UUID.fromString(savings.getResponse().getContentAsString().replaceAll(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1"));
@@ -356,6 +356,24 @@ class BankingCoreApplicationTests {
                 Integer.class);
         assertEquals(0, new BigDecimal("125.25").compareTo(balance));
         assertEquals(1, operations);
+    }
+
+    @Test
+    void reusingIdempotencyKeyWithDifferentDataReturnsConflict() throws Exception {
+        UUID customerId = createCustomer("805");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), accountId, null, "125.25", "shared-key"))
+                .andExpect(status().isOk());
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), accountId, null, "125.26", "shared-key"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("idempotency_conflict"));
+
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        assertEquals(0, new BigDecimal("125.25").compareTo(balance));
     }
 
     @Test

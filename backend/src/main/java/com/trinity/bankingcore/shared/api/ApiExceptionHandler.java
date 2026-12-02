@@ -9,6 +9,8 @@ import com.trinity.bankingcore.customer.domain.CustomerHasAccountsException;
 import com.trinity.bankingcore.customer.domain.CustomerNotFoundException;
 import com.trinity.bankingcore.customer.domain.CustomerValidationException;
 import com.trinity.bankingcore.transaction.domain.TransactionValidationException;
+import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
+import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +96,11 @@ public class ApiExceptionHandler {
         ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "validation_error", "The transaction is invalid.");
         problem.setProperty("violations", List.of(Map.of("field", "amount", "message", exception.getMessage())));
         return problem;
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    ProblemDetail handleIdempotencyConflict(IdempotencyConflictException exception) {
+        return problem(HttpStatus.CONFLICT, "idempotency_conflict", exception.getMessage());
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String detail) {
