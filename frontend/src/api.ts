@@ -100,5 +100,10 @@ export const api = {
       request<Movement[]>(`/v1/transactions/accounts/${accountId}/movements`),
     statement: (accountId: string) =>
       request<AccountStatement>(`/v1/transactions/accounts/${accountId}/statement`),
+    reverse: (operationId: string, idempotencyKey: string) =>
+      request<Operation>(`/v1/transactions/${operationId}/reverse`, {
+        method: 'POST',
+        body: JSON.stringify({ idempotencyKey }),
+      }),
   },
 }

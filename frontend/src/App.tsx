@@ -394,13 +394,22 @@ function Transactions({ accounts, operations, runTransaction, submitting }: {
 
 function OperationsTable({ operations }: { operations: Operation[] }) {
   const labels: Record<Operation['type'], string> = { DEPOSIT: 'Consignación', WITHDRAWAL: 'Retiro', TRANSFER: 'Transferencia' }
-  return <div className="table-wrap"><table><thead><tr><th>Operación</th><th>Cuenta origen</th><th>Cuenta destino</th><th>Monto</th><th>Estado</th></tr></thead>
+  return <div className="table-wrap"><table><thead><tr><th>Operación</th><th>Cuenta origen</th><th>Cuenta destino</th><th>Monto</th><th>Estado</th><th>Acción</th></tr></thead>
     <tbody>{operations.map(operation => <tr key={operation.id}>
       <td>{labels[operation.type]}</td>
       <td>{operation.sourceAccountId?.slice(0, 8) || '—'}</td>
       <td>{operation.destinationAccountId?.slice(0, 8) || '—'}</td>
       <td>{formatMoney(parseMoney(operation.amount))}</td>
       <td><span className="status active">{operation.status}</span></td>
+      <td><button onClick={async () => {
+        if (!window.confirm('¿Crear una operación de compensación? El historial original se conservará.')) return
+        try {
+          await api.transactions.reverse(operation.id, `reverse-${crypto.randomUUID()}`)
+          window.alert('Compensación registrada.')
+        } catch (exception) {
+          window.alert(exception instanceof Error ? exception.message : 'No fue posible reversar')
+        }
+      }}>Reversar</button></td>
     </tr>)}</tbody></table></div>
 }
 

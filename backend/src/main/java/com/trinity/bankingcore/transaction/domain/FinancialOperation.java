@@ -14,6 +14,7 @@ public record FinancialOperation(
         String status,
         String idempotencyKey,
         String idempotencyHash,
+        UUID correctionOfOperationId,
         LocalDateTime occurredAt,
         List<FinancialMovement> movements) {
 }

@@ -61,7 +61,7 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.DEPOSIT, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.CREDIT,
                 amount, account.getBalance(), now);
@@ -85,7 +85,7 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.WITHDRAWAL, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.DEBIT,
                 amount, account.getBalance(), now);
@@ -125,7 +125,7 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.TRANSFER, source.getId(), destination.getId(), amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
         FinancialMovement debit = new FinancialMovement(
                 UUID.randomUUID(), operationId, source.getId(), MovementType.DEBIT,
                 amount, source.getBalance(), now);
@@ -153,19 +153,99 @@ public class TransactionService implements ManageTransactionsUseCase {
     @Override
     @Transactional(readOnly = true)
     public AccountStatement statement(UUID accountId) {
+        return statement(accountId, null, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AccountStatement statement(UUID accountId, LocalDateTime from, LocalDateTime to) {
         Account account = accounts.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
-        List<FinancialMovement> movements = transactions.findMovementsByAccount(accountId);
+        List<FinancialMovement> allMovements = transactions.findMovementsByAccount(accountId);
+        List<FinancialMovement> movements = allMovements.stream()
+                .filter(movement -> from == null || !movement.occurredAt().isBefore(from))
+                .filter(movement -> to == null || !movement.occurredAt().isAfter(to))
+                .toList();
+        List<FinancialMovement> priorMovements = allMovements.stream()
+                .filter(movement -> from != null && movement.occurredAt().isBefore(from))
+                .toList();
         BigDecimal net = BigDecimal.ZERO;
-        for (FinancialMovement movement : movements) {
+        for (FinancialMovement movement : priorMovements) {
             if (movement.type() == MovementType.CREDIT) {
                 net = net.add(movement.amount());
             } else {
                 net = net.subtract(movement.amount());
             }
         }
-        BigDecimal closing = account.getBalance().setScale(2);
-        BigDecimal opening = closing.subtract(net).setScale(2);
+        BigDecimal opening = net.setScale(2);
+        BigDecimal periodNet = BigDecimal.ZERO;
+        for (FinancialMovement movement : movements) {
+            if (movement.type() == MovementType.CREDIT) {
+                periodNet = periodNet.add(movement.amount());
+            } else {
+                periodNet = periodNet.subtract(movement.amount());
+            }
+        }
+        BigDecimal closing = opening.add(periodNet).setScale(2);
+        if (to == null) {
+            closing = account.getBalance().setScale(2);
+        }
         return new AccountStatement(accountId, opening, closing, LocalDateTime.now(clock), movements);
+    }
+
+    @Override
+    public FinancialOperation reverse(UUID operationId, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new TransactionValidationException("Idempotency key is required for a reversal");
+        }
+        lockIdempotency(normalizedKey(idempotencyKey));
+        if (transactions.existsCorrectionOf(operationId)) {
+            throw new TransactionValidationException("Operation was already reversed");
+        }
+        FinancialOperation original = transactions.findById(operationId)
+                .orElseThrow(() -> new TransactionValidationException("Original operation was not found"));
+        LocalDateTime now = LocalDateTime.now(clock);
+        UUID correctionId = UUID.randomUUID();
+        FinancialOperation correction;
+        if (original.type() == OperationType.DEPOSIT) {
+            Account account = lockAccount(original.sourceAccountId());
+            account.debit(original.amount(), clock);
+            accounts.saveBalances(account);
+            correction = new FinancialOperation(
+                    correctionId, OperationType.WITHDRAWAL, account.getId(), null, original.amount(),
+                    "COMPLETED", normalizedKey(idempotencyKey), null, operationId, now, List.of());
+            FinancialMovement movement = new FinancialMovement(
+                    UUID.randomUUID(), correctionId, account.getId(), MovementType.DEBIT,
+                    original.amount(), account.getBalance(), now);
+            return transactions.save(correction, List.of(movement));
+        }
+        if (original.type() == OperationType.WITHDRAWAL) {
+            Account account = lockAccount(original.sourceAccountId());
+            account.credit(original.amount(), clock);
+            accounts.saveBalances(account);
+            correction = new FinancialOperation(
+                    correctionId, OperationType.DEPOSIT, account.getId(), null, original.amount(),
+                    "COMPLETED", normalizedKey(idempotencyKey), null, operationId, now, List.of());
+            FinancialMovement movement = new FinancialMovement(
+                    UUID.randomUUID(), correctionId, account.getId(), MovementType.CREDIT,
+                    original.amount(), account.getBalance(), now);
+            return transactions.save(correction, List.of(movement));
+        }
+        Account source = lockAccount(original.destinationAccountId());
+        Account destination = lockAccount(original.sourceAccountId());
+        source.debit(original.amount(), clock);
+        destination.credit(original.amount(), clock);
+        accounts.saveBalances(source);
+        accounts.saveBalances(destination);
+        correction = new FinancialOperation(
+                correctionId, OperationType.TRANSFER, source.getId(), destination.getId(), original.amount(),
+                "COMPLETED", normalizedKey(idempotencyKey), null, operationId, now, List.of());
+        FinancialMovement debit = new FinancialMovement(
+                UUID.randomUUID(), correctionId, source.getId(), MovementType.DEBIT,
+                original.amount(), source.getBalance(), now);
+        FinancialMovement credit = new FinancialMovement(
+                UUID.randomUUID(), correctionId, destination.getId(), MovementType.CREDIT,
+                original.amount(), destination.getBalance(), now);
+        return transactions.save(correction, List.of(debit, credit));
     }
 
     private Account lockAccount(UUID id) {
