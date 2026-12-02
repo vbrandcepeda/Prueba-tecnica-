@@ -8,6 +8,7 @@ import com.trinity.bankingcore.transaction.application.port.in.TransactionComman
 import com.trinity.bankingcore.transaction.application.port.out.TransactionRepository;
 import com.trinity.bankingcore.transaction.domain.FinancialMovement;
 import com.trinity.bankingcore.transaction.domain.FinancialOperation;
+import com.trinity.bankingcore.transaction.domain.AccountStatement;
 import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
 import com.trinity.bankingcore.transaction.domain.MovementType;
 import com.trinity.bankingcore.transaction.domain.OperationType;
@@ -147,6 +148,24 @@ public class TransactionService implements ManageTransactionsUseCase {
             throw new AccountNotFoundException(accountId);
         }
         return transactions.findMovementsByAccount(accountId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AccountStatement statement(UUID accountId) {
+        Account account = accounts.findById(accountId).orElseThrow(() -> new AccountNotFoundException(accountId));
+        List<FinancialMovement> movements = transactions.findMovementsByAccount(accountId);
+        BigDecimal net = BigDecimal.ZERO;
+        for (FinancialMovement movement : movements) {
+            if (movement.type() == MovementType.CREDIT) {
+                net = net.add(movement.amount());
+            } else {
+                net = net.subtract(movement.amount());
+            }
+        }
+        BigDecimal closing = account.getBalance().setScale(2);
+        BigDecimal opening = closing.subtract(net).setScale(2);
+        return new AccountStatement(accountId, opening, closing, LocalDateTime.now(clock), movements);
     }
 
     private Account lockAccount(UUID id) {

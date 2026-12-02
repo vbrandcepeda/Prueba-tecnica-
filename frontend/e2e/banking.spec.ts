@@ -24,13 +24,19 @@ test('executes the complete financial acceptance circuit', async ({ page }) => {
   await page.getByRole('button', { name: 'Cuentas' }).click()
   await page.getByLabel('Titular').selectOption({ label: `${customerName} User` })
   await page.getByLabel('Tipo').selectOption('SAVINGS')
+  const savingsResponse = page.waitForResponse(response =>
+    response.url().includes('/api/v1/accounts') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
+  expect((await savingsResponse).status()).toBe(201)
   await expect(page.getByRole('heading', { name: /Cuentas \(\d+\)/ })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Ahorros' }).first()).toBeVisible()
 
   await page.getByLabel('Titular').selectOption({ label: `${customerName} User` })
   await page.getByLabel('Tipo').selectOption('CHECKING')
+  const checkingResponse = page.waitForResponse(response =>
+    response.url().includes('/api/v1/accounts') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
+  expect((await checkingResponse).status()).toBe(201)
   await expect(page.getByRole('cell', { name: 'Corriente' }).first()).toBeVisible()
 
   const customersResponse = await page.request.get('/api/v1/customers')
