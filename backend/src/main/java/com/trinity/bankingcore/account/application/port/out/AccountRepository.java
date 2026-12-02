@@ -1,0 +1,19 @@
+package com.trinity.bankingcore.account.application.port.out;
+
+import com.trinity.bankingcore.account.domain.Account;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface AccountRepository {
+
+    Account save(Account account);
+
+    Optional<Account> findById(UUID id);
+
+    List<Account> findByCustomerId(UUID customerId);
+
+    boolean existsByNumber(String number);
+
+    boolean existsByCustomerId(UUID customerId);
+}

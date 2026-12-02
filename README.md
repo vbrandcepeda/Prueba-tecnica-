@@ -4,17 +4,72 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-El repositorio inicia con su gobierno técnico y el incremento `TRINITY-I01-FOUNDATION`. No se deben presentar funciones bancarias como implementadas hasta que sus pruebas y evidencias existan.
+I-01 está integrado como `v0.1.0` e I-02 — Gestión de clientes — como `v0.2.0`. I-03 — Gestión de cuentas financieras — está listo para revisión en `feature/I03-account-management`, con versión objetivo `v0.3.0`.
 
 ## Arquitectura objetivo
 
 - Monolito modular en Java.
-- Spring Boot, PostgreSQL y Docker Compose.
-- Puertos y adaptadores cuando exista lógica de dominio real.
-- Migraciones controladas por Flyway a partir de I01-B.
+- Spring Boot, PostgreSQL, Flyway y Docker Compose.
+- Puertos y adaptadores para los módulos funcionales.
+- Migraciones controladas por Flyway; I-02 agrega V2 sin modificar V1.
+
+## Gestión de clientes (I-02)
+
+La API CRUD está disponible en `/api/v1/customers`:
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| `POST` | `/api/v1/customers` | Crea y devuelve el cliente con `Location` |
+| `GET` | `/api/v1/customers/{id}` | Consulta un cliente por UUID |
+| `GET` | `/api/v1/customers` | Lista clientes |
+| `PUT` | `/api/v1/customers/{id}` | Actualiza un cliente |
+| `DELETE` | `/api/v1/customers/{id}` | Elimina un cliente |
+
+El cuerpo de creación y actualización contiene `identificationType`, `identificationNumber`, `firstNames`, `lastName`, `email` (opcional) y `birthDate` (`YYYY-MM-DD`). Se rechazan menores de edad, identificaciones duplicadas y nombres/apellidos de menos de dos caracteres. El correo se valida cuando se proporciona. `id`, `createdAt` y `updatedAt` son generados por el sistema.
+
+Los endpoints aparecen en Swagger (`/swagger-ui.html`) y OpenAPI (`/v3/api-docs`). La eliminación se bloquea con HTTP 409 cuando el cliente ya tiene cuentas vinculadas; PostgreSQL también la protege mediante FK restrictiva.
+
+## Gestión de cuentas (I-03)
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| `POST` | `/api/v1/accounts` | Crea cuenta de ahorro o corriente para un cliente existente |
+| `GET` | `/api/v1/accounts/{id}` | Consulta una cuenta |
+| `GET` | `/api/v1/accounts/customer/{customerId}` | Lista las cuentas del cliente |
+| `PUT` | `/api/v1/accounts/{id}` | Actualiza únicamente la exención GMF |
+| `POST` | `/api/v1/accounts/{id}/activate` | Activa una cuenta inactiva |
+| `POST` | `/api/v1/accounts/{id}/inactivate` | Inactiva una cuenta activa |
+| `POST` | `/api/v1/accounts/{id}/cancel` | Cancela solo con saldo cero |
+
+Los números son únicos, tienen diez dígitos y usan el prefijo `53` para ahorro y `33` para corriente. Los saldos usan `BigDecimal`/`NUMERIC(19,2)` y no pueden modificarse mediante la API administrativa: I-04 será el único incremento que registre movimientos y altere saldos.
+
+## Arranque local
+
+Requiere Docker Desktop activo. Desde la raíz:
+
+```powershell
+docker compose up --build -d --wait
+Invoke-RestMethod http://localhost:8088/actuator/health
+```
+
+La respuesta esperada es `status: UP`. Swagger estará disponible en `http://localhost:8088/swagger-ui.html`.
+
+Para detener el entorno conservando los datos locales:
+
+```powershell
+docker compose down
+```
+
+Para verificar backend y PostgreSQL en pruebas automatizadas:
+
+```powershell
+.\backend\mvnw.cmd -f .\backend\pom.xml clean verify
+```
+
+En Linux y GitHub Actions el equivalente es `./backend/mvnw -f backend/pom.xml clean verify`. El pipeline también construye Compose y consulta Health/OpenAPI.
 
 ## Desarrollo
 
-La guía del incremento activo está en `docs/I-01-FOUNDATION.md`. El selector versionado permite relacionar requisitos, componentes, pruebas y evidencia.
+El selector versionado permite relacionar requisitos, componentes, pruebas y evidencia. Los contratos HTTP están en `docs/api/REST-CONVENTIONS.md` y el diseño de Clientes en `docs/domain/CLIENTS-DESIGN.md`.
 
-No se versionan secretos ni el enunciado original de la prueba hasta confirmar que se puede compartir.
+No se versionan secretos. El enunciado original se incluye únicamente como fuente interna de trazabilidad de esta prueba.

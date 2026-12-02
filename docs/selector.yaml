@@ -1,0 +1,675 @@
+project:
+  id: TBC
+  name: Trinity Banking Core
+  target_version: v1.0.0
+increment:
+  id: I-03
+  status: READY_FOR_INTEGRATION
+  version: v0.3.0
+  evolution:
+    decision: I-03 adds accounts as the first financial product, preserving a one-way application contract from account to customer.
+    recorded_in: docs/domain/ACCOUNTS-DESIGN.md
+  tags:
+  - id: I01-A
+    tag: v0.1.0-alpha.1
+    technical_check: integrated-and-regression-tested
+    branch: feature/I01-A-structural-bootstrap
+    status: INTEGRATED
+    sha: 0073cadeaca3f029fa96cd6f4c9ca2c3b231ea85
+  - id: I01-B
+    tag: v0.1.0-alpha.2
+    technical_check: hardening-and-reproducibility
+    branch: feature/I01-B-foundation-hardening
+    status: INTEGRATED
+    sha: 8591c9f
+  - id: I01-C
+    tag: v0.1.0
+    technical_check: final-foundation-verification
+    status: INTEGRATED
+    sha: 8591c9f
+components:
+- id: CMP-01
+  name: Clientes
+- id: CMP-02
+  name: Cuentas
+- id: CMP-03
+  name: Transacciones
+- id: CMP-04
+  name: Frontend
+- id: CMP-05
+  name: Persistencia
+- id: CMP-06
+  name: Infraestructura
+- id: CMP-07
+  name: Calidad y seguridad
+requirements:
+- id: RF-CLI-01
+  classification: M
+  description: Crear cliente con id, tipo y número de identificación, nombres, apellido,
+    correo, nacimiento y fechas
+  increment: I-02
+  test: CLI-01 alta completa
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-CLI-02
+  classification: M
+  description: Actualizar datos y calcular última modificación
+  increment: I-02
+  test: CLI-02 actualización
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-CLI-03
+  classification: M
+  description: Eliminar cliente permitido
+  increment: I-02
+  test: CLI-03 eliminación
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-CLI-04
+  classification: M
+  description: No crear ni mantener menores de edad; verificar también al actualizar
+    nacimiento
+  increment: I-02
+  test: CLI-04 límites de edad
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-CLI-05
+  classification: M
+  description: Impedir eliminación con productos vinculados
+  increment: I-03
+  test: CLI-05 FK y servicio
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-CLI-06
+  classification: M
+  description: Fecha de creación automática
+  increment: I-02
+  test: CLI-06 fecha
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-CLI-07
+  classification: O
+  description: Correo válido
+  increment: I-02
+  test: CLI-07 formato
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-CLI-08
+  classification: O
+  description: Nombres y apellido de mínimo dos caracteres
+  increment: I-02
+  test: CLI-08 longitud
+  status: DONE
+  evidence: docs/evidence/I-02/I02-implementation-report.md
+  sha: be97152023dfe40ccd241f554d36f1a61b95e2f3
+  component: CMP-01
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-01
+  classification: M
+  description: Solo ahorro o corriente
+  increment: I-03
+  test: ACC-01 tipos
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-02
+  classification: M
+  description: Cuenta vinculada a cliente existente
+  increment: I-03
+  test: ACC-02 FK
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-03
+  classification: M
+  description: 'Atributos: id, tipo, número, estado, saldo, exenta GMF, fechas, titular'
+  increment: I-03
+  test: ACC-03 contrato
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-04
+  classification: M
+  description: Ahorro nunca negativo
+  increment: I-03/04
+  test: ACC-04 restricción
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-05
+  classification: M
+  description: Activar e inactivar ambas clases
+  increment: I-03
+  test: ACC-05 estados
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-06
+  classification: M
+  description: Número automático, único, diez dígitos, 53 ahorro y 33 corriente
+  increment: I-03
+  test: ACC-06 unicidad y prefijos
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-07
+  classification: M
+  description: Ahorro activa por defecto
+  increment: I-03
+  test: ACC-07 estado inicial
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-08
+  classification: M
+  description: Cancelar solo con saldo cero
+  increment: I-03
+  test: ACC-08 cancelación
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-09
+  classification: M
+  description: Fecha de creación automática
+  increment: I-03
+  test: ACC-09 fecha
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-ACC-10
+  classification: M
+  description: Actualizar saldo tras transacción exitosa
+  increment: I-04
+  test: TX-01 saldo
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-02
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-TXN-01
+  classification: M
+  description: Solo consignación, retiro y transferencia
+  increment: I-04
+  test: TX-02 tipos
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-03
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-TXN-02
+  classification: M
+  description: Actualizar saldo y saldo disponible
+  increment: I-04
+  test: TX-03 saldos
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-03
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-TXN-03
+  classification: M
+  description: Transferencia entre cuentas existentes
+  increment: I-04
+  test: TX-04 existencia
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-03
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-TXN-04
+  classification: M
+  description: Crédito destino y débito origen
+  increment: I-04
+  test: TX-05 doble movimiento y rollback
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-03
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-TXN-05
+  classification: M
+  description: Consultar estados de cuenta y movimientos
+  increment: I-04
+  test: TX-06 consultas
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-03
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RF-API-01
+  classification: M
+  description: CRUD clientes, productos, transacciones y REST; aclarar mutación histórica
+  increment: I-02–04
+  test: API contratos
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: null
+  deliverables:
+  - ENT-03
+  - ENT-04
+  - ENT-07
+- id: RNF-01
+  classification: M
+  description: Backend Java
+  increment: I-01
+  test: compilación Java 21
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: null
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: RNF-02
+  classification: M
+  description: Hexagonal preferible o MVC
+  increment: I-01–07
+  test: ADR y pruebas de dependencias
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: null
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: RNF-03
+  classification: M
+  description: SQL admitido; PostgreSQL elegido
+  increment: I-01
+  test: integración real
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-05
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: RNF-04
+  classification: M
+  description: entity/service/controller/repository
+  increment: I-01–04
+  test: inspección y reglas
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: null
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: RNF-05
+  classification: M
+  description: JUnit con cobertura Service y Controller
+  increment: I-02–04
+  test: reportes por capa
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-07
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: RNF-06
+  classification: M
+  description: Git, un repositorio GitHub, commits y push
+  increment: I-01–07
+  test: historial remoto
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-06
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: EV-01
+  classification: E
+  description: Componentes y Docker
+  increment: I-01/05
+  test: arranque integrado
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-06
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: EV-02
+  classification: E
+  description: SOLID, patrones, ACID
+  increment: I-02–04
+  test: código y sustentación
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-07
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: EV-03
+  classification: E
+  description: DDL y DML
+  increment: I-01–04
+  test: migraciones y operaciones
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: null
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: EV-04
+  classification: E
+  description: Servicios nube utilizados
+  increment: I-07
+  test: informar uso real o ninguno
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-06
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: EV-05
+  classification: E
+  description: Frontend
+  increment: I-05
+  test: recorrido UI
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-04
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+- id: EV-06
+  classification: E
+  description: Administración de ramas preferible
+  increment: I-01–07
+  test: PR y tags
+  status: NOT_STARTED
+  evidence: null
+  sha: null
+  component: CMP-06
+  deliverables:
+  - ENT-01
+  - ENT-02
+  - ENT-09
+acceptance:
+- id: G01
+  description: Requisitos y ADR
+  evidence_required: revisión del documento
+  result: NOT_RUN
+  sha: null
+  artifact: null
+- id: G02
+  description: Java 21 y wrapper
+  evidence_required: versiones, build
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G03
+  description: Contexto Spring
+  evidence_required: reporte JUnit
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G04
+  description: PostgreSQL real
+  evidence_required: integración
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G05
+  description: Flyway V1
+  evidence_required: historial success
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G06
+  description: Reinicio sin migración duplicada
+  evidence_required: historial antes/después
+  result: NOT_RUN
+  sha: null
+  artifact: null
+- id: G07
+  description: Health
+  evidence_required: 200 y UP
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G08
+  description: OpenAPI
+  evidence_required: 200 y JSON válido
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G09
+  description: Swagger
+  evidence_required: 200 y apertura efectiva
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G10
+  description: Compose limpio
+  evidence_required: build y servicios sanos
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G11
+  description: Persistencia
+  evidence_required: volumen e historial conservados
+  result: NOT_RUN
+  sha: null
+  artifact: null
+- id: G12
+  description: Usuario no root y bind local
+  evidence_required: inspección
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G13
+  description: Sin secretos reales
+  evidence_required: revisión del árbol e historial
+  result: PASS
+  sha: 6b18923e12e46ee5719060ba0fed8673afea5405
+  artifact: docs/evidence/I-01/I01-A-bootstrap-report.md
+- id: G14
+  description: CI
+  evidence_required: run verde para SHA evaluado
+  result: PASS
+  sha: a161eb2c9304022f455d71170308e0f0c0051eb3
+  artifact: https://github.com/vbrandcepeda/Prueba-tecnica-/actions/runs/46893484587
+- id: G15
+  description: Arquitectura
+  evidence_required: pruebas aplicables y revisión; módulos ausentes N/A justificado
+  result: NOT_RUN
+  sha: null
+  artifact: null
+- id: G16
+  description: README reproducible
+  evidence_required: arranque desde clon limpio
+  result: NOT_RUN
+  sha: null
+  artifact: null
+- id: G17
+  description: Git y evidencia
+  evidence_required: SHA, PR, árbol limpio, tag tras aprobación
+  result: NOT_RUN
+  sha: null
+  artifact: null
+- id: G18
+  description: Comprensión humana
+  evidence_required: demostración y revisión
+  result: NOT_RUN
+  sha: null
+  artifact: null
+deliverables:
+- id: ENT-01
+  description: Requisitos y trazabilidad
+  path: docs/requirements/
+  i01_contribution: matriz inicial
+  status: NOT_STARTED
+- id: ENT-02
+  description: Arquitectura y ADR
+  path: docs/architecture/; docs/adr/
+  i01_contribution: diseño y reglas
+  status: NOT_STARTED
+- id: ENT-03
+  description: Backend financiero REST
+  path: backend/
+  i01_contribution: plataforma ejecutable
+  status: IN_PROGRESS
+- id: ENT-04
+  description: Base de datos financiera
+  path: backend/src/main/resources/db/migration/
+  i01_contribution: V1 y motor
+  status: IN_PROGRESS
+- id: ENT-05
+  description: Frontend administrativo
+  path: frontend/
+  i01_contribution: referencia visual
+  status: NOT_STARTED
+- id: ENT-06
+  description: Infraestructura dockerizada
+  path: docker-compose.yml
+  i01_contribution: backend y DB
+  status: NOT_STARTED
+- id: ENT-07
+  description: Pruebas y cobertura
+  path: backend/src/test/
+  i01_contribution: calidad de fundación
+  status: IN_PROGRESS
+- id: ENT-08
+  description: Git y CI
+  path: .github/workflows/; historial
+  i01_contribution: ramas, tags, pipeline
+  status: DONE
+- id: ENT-09
+  description: Expediente de evidencias
+  path: docs/evidence/
+  i01_contribution: expediente I-01
+  status: IN_PROGRESS
+- id: ENT-10
+  description: Manual y sustentación
+  path: README.md; docs/delivery/
+  i01_contribution: arranque y guía inicial
+  status: NOT_STARTED
