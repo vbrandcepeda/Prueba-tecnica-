@@ -35,7 +35,7 @@ management:
 info:
   app:
     name: Trinity Banking Core
-    increment: TRINITY-I02
+    increment: TRINITY-I04
 
 springdoc:
   api-docs:
