@@ -1,6 +1,11 @@
 package com.trinity.bankingcore.shared.api;
 
+import com.trinity.bankingcore.account.domain.AccountNotFoundException;
+import com.trinity.bankingcore.account.domain.AccountNumberAlreadyExistsException;
+import com.trinity.bankingcore.account.domain.AccountStateException;
+import com.trinity.bankingcore.account.domain.AccountValidationException;
 import com.trinity.bankingcore.customer.domain.CustomerAlreadyExistsException;
+import com.trinity.bankingcore.customer.domain.CustomerHasAccountsException;
 import com.trinity.bankingcore.customer.domain.CustomerNotFoundException;
 import com.trinity.bankingcore.customer.domain.CustomerValidationException;
 import java.net.URI;
@@ -54,6 +59,33 @@ public class ApiExceptionHandler {
     @ExceptionHandler(CustomerAlreadyExistsException.class)
     ProblemDetail handleCustomerConflict(CustomerAlreadyExistsException exception) {
         return problem(HttpStatus.CONFLICT, "customer_already_exists", exception.getMessage());
+    }
+
+    @ExceptionHandler(CustomerHasAccountsException.class)
+    ProblemDetail handleCustomerHasAccounts(CustomerHasAccountsException exception) {
+        return problem(HttpStatus.CONFLICT, "customer_has_accounts", exception.getMessage());
+    }
+
+    @ExceptionHandler(AccountValidationException.class)
+    ProblemDetail handleAccountValidation(AccountValidationException exception) {
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "validation_error", "One or more fields are invalid.");
+        problem.setProperty("violations", List.of(Map.of(
+                "field", exception.getField(),
+                "message", exception.getMessage())));
+        return problem;
+    }
+
+    @ExceptionHandler(AccountNotFoundException.class)
+    ProblemDetail handleAccountNotFound(AccountNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, "account_not_found", exception.getMessage());
+    }
+
+    @ExceptionHandler({AccountNumberAlreadyExistsException.class, AccountStateException.class})
+    ProblemDetail handleAccountConflict(RuntimeException exception) {
+        String code = exception instanceof AccountNumberAlreadyExistsException
+                ? "account_number_conflict"
+                : "account_state_conflict";
+        return problem(HttpStatus.CONFLICT, code, exception.getMessage());
     }
 
     private ProblemDetail problem(HttpStatus status, String code, String detail) {

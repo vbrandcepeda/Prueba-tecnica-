@@ -3,12 +3,12 @@ project:
   name: Trinity Banking Core
   target_version: v1.0.0
 increment:
-  id: I-02
+  id: I-03
   status: READY_FOR_INTEGRATION
-  version: v0.2.0
+  version: v0.3.0
   evolution:
-    decision: I-01 is integrated as v0.1.0; I-02 implements customer management in consecutive work blocks.
-    recorded_in: docs/domain/CLIENTS-DESIGN.md
+    decision: I-03 adds accounts as the first financial product, preserving a one-way application contract from account to customer.
+    recorded_in: docs/domain/ACCOUNTS-DESIGN.md
   tags:
   - id: I01-A
     tag: v0.1.0-alpha.1
@@ -102,9 +102,9 @@ requirements:
   description: Impedir eliminación con productos vinculados
   increment: I-03
   test: CLI-05 FK y servicio
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-01
   deliverables:
   - ENT-03
@@ -154,9 +154,9 @@ requirements:
   description: Solo ahorro o corriente
   increment: I-03
   test: ACC-01 tipos
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -167,9 +167,9 @@ requirements:
   description: Cuenta vinculada a cliente existente
   increment: I-03
   test: ACC-02 FK
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -180,9 +180,9 @@ requirements:
   description: 'Atributos: id, tipo, número, estado, saldo, exenta GMF, fechas, titular'
   increment: I-03
   test: ACC-03 contrato
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -193,9 +193,9 @@ requirements:
   description: Ahorro nunca negativo
   increment: I-03/04
   test: ACC-04 restricción
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -206,9 +206,9 @@ requirements:
   description: Activar e inactivar ambas clases
   increment: I-03
   test: ACC-05 estados
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -219,9 +219,9 @@ requirements:
   description: Número automático, único, diez dígitos, 53 ahorro y 33 corriente
   increment: I-03
   test: ACC-06 unicidad y prefijos
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -232,9 +232,9 @@ requirements:
   description: Ahorro activa por defecto
   increment: I-03
   test: ACC-07 estado inicial
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -245,9 +245,9 @@ requirements:
   description: Cancelar solo con saldo cero
   increment: I-03
   test: ACC-08 cancelación
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03
@@ -258,9 +258,9 @@ requirements:
   description: Fecha de creación automática
   increment: I-03
   test: ACC-09 fecha
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-03/I03-account-report.md
+  sha: cacc6accffb410c43ecd7a6e3230c25cbd8aa2cd
   component: CMP-02
   deliverables:
   - ENT-03

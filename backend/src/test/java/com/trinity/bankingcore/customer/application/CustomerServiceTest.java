@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.trinity.bankingcore.customer.application.port.in.CustomerCommand;
 import com.trinity.bankingcore.customer.application.port.out.CustomerRepository;
+import com.trinity.bankingcore.customer.application.port.out.CustomerAccountReferenceChecker;
 import com.trinity.bankingcore.customer.domain.Customer;
 import com.trinity.bankingcore.customer.domain.CustomerAlreadyExistsException;
+import com.trinity.bankingcore.customer.domain.CustomerHasAccountsException;
 import com.trinity.bankingcore.customer.domain.CustomerNotFoundException;
 import java.time.Clock;
 import java.time.Instant;
@@ -62,6 +64,16 @@ class CustomerServiceTest {
 
         assertThrows(CustomerNotFoundException.class, () -> service.update(missingId, command("123", "Ana Maria")));
         assertThrows(CustomerNotFoundException.class, () -> service.delete(missingId));
+    }
+
+    @Test
+    void refusesToDeleteCustomerWithLinkedAccounts() {
+        CustomerAccountReferenceChecker linkedAccounts = customerId -> true;
+        CustomerService serviceWithAccounts = new CustomerService(
+                repository, linkedAccounts, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC));
+        Customer customer = serviceWithAccounts.create(command("123", "Ana Maria"));
+
+        assertThrows(CustomerHasAccountsException.class, () -> serviceWithAccounts.delete(customer.getId()));
     }
 
     private CustomerCommand command(String number, String firstNames) {

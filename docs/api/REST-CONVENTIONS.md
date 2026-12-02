@@ -14,7 +14,7 @@ Estas convenciones entran en vigor para los primeros recursos reales de I-02. La
 | Conflicto de regla o estado | 409 | `application/problem+json` |
 | Autenticación/autorización futura | 401 / 403 | `application/problem+json` |
 
-Las rutas usarán sustantivos en plural y versión explícita: `/api/v1/customers`. Los identificadores se transportarán como UUID y las fechas en ISO-8601.
+Las rutas usan sustantivos en plural y versión explícita: `/api/v1/customers` y `/api/v1/accounts`. Los identificadores se transportan como UUID y las fechas en ISO-8601. Las transiciones de estado son acciones explícitas (`/activate`, `/inactivate`, `/cancel`), no mutaciones genéricas de saldo.
 
 ## Errores uniformes
 
@@ -31,4 +31,4 @@ La infraestructura incluye `ApiExceptionHandler` para JSON inválido y Bean Vali
 }
 ```
 
-Los errores `customer_not_found` y `customer_already_exists` se emiten por los casos de uso de I-02. `customer_has_accounts` y su conflicto HTTP 409 se incorporarán en I-03, junto con la relación real a productos; no se declara una excepción ficticia antes de que exista ese caso de uso.
+Los errores `customer_not_found`, `customer_already_exists`, `customer_has_accounts`, `account_not_found`, `account_number_conflict` y `account_state_conflict` se emiten por casos de uso reales. Los saldos no son atributos actualizables en I-03; cualquier operación monetaria llegará en I-04 y conservará el mismo contrato de errores.
