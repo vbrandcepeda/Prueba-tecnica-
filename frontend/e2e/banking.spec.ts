@@ -48,26 +48,36 @@ test('executes the complete financial acceptance circuit', async ({ page }) => {
   const deposit = page.locator('section').filter({ hasText: 'Consignación' }).first()
   await deposit.getByLabel('Cuenta').selectOption({ label: savings?.number })
   await deposit.getByLabel('Monto').fill('1000000')
+  const depositResponse = page.waitForResponse(response =>
+    response.url().includes('/api/v1/transactions/deposits') && response.request().method() === 'POST')
   await deposit.getByRole('button', { name: 'Confirmar' }).click()
+  expect((await depositResponse).status()).toBe(200)
   await expect(page.getByText('Operación confirmada.')).toBeVisible()
 
   const transfer = page.locator('section').filter({ hasText: 'Transferencia' }).first()
   await transfer.getByLabel('Origen').selectOption({ label: savings?.number })
   await transfer.getByLabel('Destino').selectOption({ label: checking?.number })
   await transfer.getByLabel('Monto').fill('300000')
+  const transferResponse = page.waitForResponse(response =>
+    response.url().includes('/api/v1/transactions/transfers') && response.request().method() === 'POST')
   await transfer.getByRole('button', { name: 'Confirmar' }).click()
+  expect((await transferResponse).status()).toBe(200)
   await expect(page.getByText('Operación confirmada.')).toBeVisible()
 
   const withdrawal = page.locator('section').filter({ hasText: 'Retiro' }).first()
   await withdrawal.getByLabel('Cuenta').selectOption({ label: checking?.number })
   await withdrawal.getByLabel('Monto').fill('100000')
+  const withdrawalResponse = page.waitForResponse(response =>
+    response.url().includes('/api/v1/transactions/withdrawals') && response.request().method() === 'POST')
   await withdrawal.getByRole('button', { name: 'Confirmar' }).click()
+  expect((await withdrawalResponse).status()).toBe(200)
   await expect(page.getByText('Operación confirmada.')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Cuentas' }).click()
   const accountsResponse = await page.request.get('/api/v1/accounts')
   expect(accountsResponse.ok()).toBeTruthy()
-  const accounts = await accountsResponse.json() as Array<{ balance: string }>
-  expect(accounts.some(account => account.balance === '700000.00')).toBeTruthy()
-  expect(accounts.some(account => account.balance === '200000.00')).toBeTruthy()
+  const accounts = await accountsResponse.json() as Array<{ number: string; balance: string }>
+  const finalSavings = accounts.find(account => account.number === savings?.number)
+  const finalChecking = accounts.find(account => account.number === checking?.number)
+  expect(finalSavings?.balance).toBe('700000.00')
+  expect(finalChecking?.balance).toBe('200000.00')
 })
