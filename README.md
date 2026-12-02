@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-I-01 está integrado como `v0.1.0`, I-02 como `v0.2.0` e I-03 como `v0.3.0`. I-04 — Motor transaccional — está en desarrollo en `feature/I04-transaction-engine`, con versión objetivo `v0.4.0`.
+I-01 a I-04 están integrados y publicados hasta `v0.4.0`. I-05 — Frontend administrativo — está en desarrollo en `feature/I05-administrative-frontend`, con versión objetivo `v0.5.0`.
 
 ## Arquitectura objetivo
 
@@ -36,6 +36,7 @@ Los endpoints aparecen en Swagger (`/swagger-ui.html`) y OpenAPI (`/v3/api-docs`
 | `POST` | `/api/v1/accounts` | Crea cuenta de ahorro o corriente para un cliente existente |
 | `GET` | `/api/v1/accounts/{id}` | Consulta una cuenta |
 | `GET` | `/api/v1/accounts/customer/{customerId}` | Lista las cuentas del cliente |
+| `GET` | `/api/v1/accounts` | Lista todas las cuentas para la interfaz administrativa |
 | `PUT` | `/api/v1/accounts/{id}` | Actualiza únicamente la exención GMF |
 | `POST` | `/api/v1/accounts/{id}/activate` | Activa una cuenta inactiva |
 | `POST` | `/api/v1/accounts/{id}/inactivate` | Inactiva una cuenta activa |
@@ -54,6 +55,20 @@ Los números son únicos, tienen diez dígitos y usan el prefijo `53` para ahorr
 | `GET` | `/api/v1/transactions/accounts/{accountId}/movements` | Consulta movimientos |
 
 Las solicitudes usan `amount` con hasta dos decimales y pueden incluir `idempotencyKey`. Las operaciones se persisten como registros append-only y usan bloqueo pesimista sobre las cuentas involucradas.
+
+## Frontend administrativo (I-05)
+
+La interfaz React/TypeScript está disponible en `http://127.0.0.1:5173`.
+
+- Dashboard con clientes, cuentas activas, saldo total y operaciones.
+- Registro y eliminación de clientes.
+- Creación de cuentas de ahorro y corriente.
+- Consignaciones, retiros y transferencias.
+- Historial real de operaciones.
+- Validaciones visibles, mensajes de éxito/error y confirmación antes de eliminar.
+- Diseño adaptable y navegación administrativa coherente con los prototipos SVG.
+
+Nginx sirve el build frontend y proxifica `/api` hacia el backend dentro de Compose. No se usan datos simulados como sustituto de las operaciones.
 
 ## Arranque local
 

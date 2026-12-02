@@ -3,12 +3,12 @@ project:
   name: Trinity Banking Core
   target_version: v1.0.0
 increment:
-  id: I-04
+  id: I-05
   status: IN_PROGRESS
-  version: v0.4.0
+  version: v0.5.0
   evolution:
-    decision: I-04 adds an atomic financial transaction engine for deposits, withdrawals and transfers.
-    recorded_in: docs/evidence/I-04/I04-transaction-report.md
+    decision: I-05 adds a real React and TypeScript administrative frontend over the integrated financial API.
+    recorded_in: docs/evidence/I-05/I05-frontend-report.md
   tags:
   - id: I01-A
     tag: v0.1.0-alpha.1
