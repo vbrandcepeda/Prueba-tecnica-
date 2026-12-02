@@ -46,6 +46,13 @@ class AccountPersistenceAdapter implements AccountRepository, CustomerAccountRef
     }
 
     @Override
+    public List<Account> findAll() {
+        return repository.findAllByOrderByCreatedAtAsc().stream()
+                .map(AccountEntity::toDomain)
+                .toList();
+    }
+
+    @Override
     public boolean existsByNumber(String number) {
         return repository.existsByNumber(number);
     }

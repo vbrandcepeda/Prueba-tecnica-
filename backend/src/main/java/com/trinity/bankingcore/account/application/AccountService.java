@@ -65,6 +65,12 @@ public class AccountService implements ManageAccountsUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Account> list() {
+        return accounts.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Account> listByCustomer(UUID customerId) {
         customers.get(customerId);
         return accounts.findByCustomerId(customerId);
