@@ -446,6 +446,92 @@ class BankingCoreApplicationTests {
     }
 
     @Test
+    void simultaneousIdempotentRequestsPersistOneOperationAndOneEffect() throws Exception {
+        UUID customerId = createCustomer("807");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> results = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            results.add(executor.submit(() -> {
+                start.await();
+                return mockMvc.perform(transactionRequest(
+                                post("/api/v1/transactions/deposits"),
+                                accountId, null, "42.25", "simultaneous-key"))
+                        .andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        int successCount = 0;
+        for (Future<Integer> result : results) {
+            if (result.get() == 200) {
+                successCount++;
+            }
+        }
+        executor.shutdown();
+        assertEquals(2, successCount);
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        Integer operations = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations where idempotency_key = 'simultaneous-key'",
+                Integer.class);
+        assertEquals(0, new BigDecimal("42.25").compareTo(balance));
+        assertEquals(1, operations);
+    }
+
+    @Test
+    void cancellationConcurrentWithDepositHasNoLostBalanceOrPartialOperation() throws Exception {
+        UUID customerId = createCustomer("808");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Future<Integer> deposit = executor.submit(() -> {
+            start.await();
+            return mockMvc.perform(transactionRequest(
+                            post("/api/v1/transactions/deposits"),
+                            accountId, null, "100.00", "deposit-vs-cancel"))
+                    .andReturn().getResponse().getStatus();
+        });
+        Future<Integer> cancel = executor.submit(() -> {
+            start.await();
+            return mockMvc.perform(post("/api/v1/accounts/{id}/cancel", accountId))
+                    .andReturn().getResponse().getStatus();
+        });
+        start.countDown();
+        deposit.get();
+        cancel.get();
+        executor.shutdown();
+
+        String status = jdbcTemplate.queryForObject(
+                "select status from banking.accounts where id = ?", String.class, accountId);
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        Integer movements = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_movements", Integer.class);
+        assertTrue(
+                ("CANCELLED".equals(status) && new BigDecimal("0.00").compareTo(balance) == 0)
+                        || ("ACTIVE".equals(status) && new BigDecimal("100.00").compareTo(balance) == 0));
+        assertTrue(movements == 0 || movements == 1);
+    }
+
+    @Test
+    void accountStatementReturnsOpeningClosingAndMovementData() throws Exception {
+        UUID customerId = createCustomer("809");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"),
+                        accountId, null, "125.25", "statement-deposit"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/transactions/accounts/{accountId}/statement", accountId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountId").value(accountId.toString()))
+                .andExpect(jsonPath("$.openingBalance").value("0.00"))
+                .andExpect(jsonPath("$.closingBalance").value("125.25"))
+                .andExpect(jsonPath("$.movements.length()").value(1));
+    }
+
+    @Test
     void concurrentWithdrawalsSerializeAndNeverMakeSavingsNegative() throws Exception {
         UUID customerId = createCustomer("804");
         UUID accountId = createAccount(customerId, "SAVINGS");

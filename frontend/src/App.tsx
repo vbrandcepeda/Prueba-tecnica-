@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from './api'
-import type { Account, Customer, Operation } from './api'
+import type { Account, AccountStatement, Customer, Operation } from './api'
 import { formatMoney, parseMoney, sumMoney } from './money'
 import './App.css'
 
@@ -291,6 +291,7 @@ function Accounts({ accounts, customers, createAccount, refresh, setMessage, set
   setMessage: (message: string) => void;
   setError: (error: string) => void;
 }) {
+  const [statement, setStatement] = useState<AccountStatement | null>(null)
   async function accountAction(id: string, action: 'activate' | 'inactivate' | 'cancel' | 'gmf', gmfExempt = true) {
     try {
       if (action === 'activate') await api.accounts.activate(id)
@@ -301,6 +302,13 @@ function Accounts({ accounts, customers, createAccount, refresh, setMessage, set
       await refresh()
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'No fue posible actualizar la cuenta')
+    }
+  }
+  async function openStatement(id: string) {
+    try {
+      setStatement(await api.transactions.statement(id))
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'No fue posible consultar el extracto')
     }
   }
   return (
@@ -331,9 +339,26 @@ function Accounts({ accounts, customers, createAccount, refresh, setMessage, set
                     : null}{' '}
                 <button onClick={() => void accountAction(account.id, 'gmf', !account.gmfExempt)}>GMF</button>{' '}
                 <button className="danger" onClick={() => void accountAction(account.id, 'cancel')}>Cancelar</button>
+                <button onClick={() => void openStatement(account.id)}>Extracto</button>
               </td>
             </tr>)}</tbody></table></div>}
       </section>
+      {statement && (
+        <section className="panel wide">
+          <h2>Estado de cuenta</h2>
+          <p><strong>Saldo inicial:</strong> {formatMoney(parseMoney(statement.openingBalance))}</p>
+          <p><strong>Saldo final:</strong> {formatMoney(parseMoney(statement.closingBalance))}</p>
+          {statement.movements.length === 0
+            ? <p className="empty">No hay movimientos en el extracto.</p>
+            : <div className="table-wrap"><table><thead><tr><th>Tipo</th><th>Monto</th><th>Saldo posterior</th><th>Fecha</th></tr></thead>
+              <tbody>{statement.movements.map(movement => <tr key={movement.id}>
+                <td>{movement.type}</td>
+                <td>{formatMoney(parseMoney(movement.amount))}</td>
+                <td>{formatMoney(parseMoney(movement.balanceAfter))}</td>
+                <td>{movement.occurredAt}</td>
+              </tr>)}</tbody></table></div>}
+        </section>
+      )}
     </div>
   )
 }

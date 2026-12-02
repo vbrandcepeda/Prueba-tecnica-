@@ -1,6 +1,8 @@
 package com.trinity.bankingcore.transaction.infrastructure.api;
 
 import com.trinity.bankingcore.transaction.application.port.in.ManageTransactionsUseCase;
+import com.trinity.bankingcore.transaction.domain.AccountStatement;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -54,5 +56,29 @@ public class TransactionController {
     public List<TransactionResponse.MovementResponse> movements(@PathVariable UUID accountId) {
         return transactions.movementsByAccount(accountId).stream()
                 .map(TransactionResponse.MovementResponse::from).toList();
+    }
+
+    @GetMapping("/accounts/{accountId}/statement")
+    @Operation(summary = "Get account statement with opening and closing balances")
+    public AccountStatementResponse statement(@PathVariable UUID accountId) {
+        return AccountStatementResponse.from(transactions.statement(accountId));
+    }
+
+    public record AccountStatementResponse(
+            UUID accountId,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) java.math.BigDecimal openingBalance,
+            @JsonFormat(shape = JsonFormat.Shape.STRING) java.math.BigDecimal closingBalance,
+            java.time.LocalDateTime generatedAt,
+            List<TransactionResponse.MovementResponse> movements) {
+        static AccountStatementResponse from(AccountStatement statement) {
+            return new AccountStatementResponse(
+                    statement.accountId(),
+                    statement.openingBalance(),
+                    statement.closingBalance(),
+                    statement.generatedAt(),
+                    statement.movements().stream()
+                            .map(TransactionResponse.MovementResponse::from)
+                            .toList());
+        }
     }
 }

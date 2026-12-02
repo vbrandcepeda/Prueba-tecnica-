@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-I-01 a I-05 están integrados y v0.5.1 acreditada parcialmente. GATE-05-R2 es el residual hardening activo, con versión objetivo propuesta `v0.5.2`.
+I-01 a I-05 están integrados y v0.5.2 está publicado. GATE-05-R2 mantiene una matriz final de aceptación y detiene I-06/I-07 hasta revisión humana.
 
 ## Arquitectura objetivo
 

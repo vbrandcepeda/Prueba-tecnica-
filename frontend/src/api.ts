@@ -43,6 +43,14 @@ export type Movement = {
   occurredAt: string
 }
 
+export type AccountStatement = {
+  accountId: string
+  openingBalance: string
+  closingBalance: string
+  generatedAt: string
+  movements: Movement[]
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -90,5 +98,7 @@ export const api = {
     list: () => request<Operation[]>('/v1/transactions'),
     movements: (accountId: string) =>
       request<Movement[]>(`/v1/transactions/accounts/${accountId}/movements`),
+    statement: (accountId: string) =>
+      request<AccountStatement>(`/v1/transactions/accounts/${accountId}/statement`),
   },
 }
