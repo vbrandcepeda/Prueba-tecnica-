@@ -34,6 +34,11 @@ class AccountPersistenceAdapter implements AccountRepository, CustomerAccountRef
     }
 
     @Override
+    public Optional<Account> findByIdForUpdate(UUID id) {
+        return repository.findByIdForUpdate(id).map(AccountEntity::toDomain);
+    }
+
+    @Override
     public List<Account> findByCustomerId(UUID customerId) {
         return repository.findByCustomerIdOrderByCreatedAtAsc(customerId).stream()
                 .map(AccountEntity::toDomain)
