@@ -62,4 +62,12 @@ class AccountEntity {
         return Account.reconstitute(
                 id, customerId, number, type, status, balance, availableBalance, gmfExempt, createdAt, updatedAt);
     }
+
+    void applyDomainBalance(Account account) {
+        balance = account.getBalance();
+        availableBalance = account.getAvailableBalance();
+        status = account.getStatus();
+        gmfExempt = account.isGmfExempt();
+        updatedAt = account.getUpdatedAt();
+    }
 }

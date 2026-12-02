@@ -19,7 +19,15 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,6 +84,8 @@ class BankingCoreApplicationTests {
 
     @BeforeEach
     void clearCustomers() {
+        jdbcTemplate.update("delete from banking.financial_movements");
+        jdbcTemplate.update("delete from banking.financial_operations");
         jdbcTemplate.update("delete from banking.accounts");
         jdbcTemplate.update("delete from banking.customers");
     }
@@ -281,6 +291,150 @@ class BankingCoreApplicationTests {
                 .andExpect(jsonPath("$.code").value("account_state_conflict"));
     }
 
+    @Test
+    void transactionsPreserveBalancesAndCorrelateDebitAndCreditMovements() throws Exception {
+        UUID customerId = createCustomer("801");
+        UUID accountA = createAccount(customerId, "SAVINGS");
+        UUID accountB = createAccount(customerId, "SAVINGS");
+
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), accountA, null, "1000.00", "deposit-a"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.movements[0].type").value("CREDIT"));
+
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/transfers"), accountA, accountB, "300.00", "transfer-ab"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.movements.length()").value(2))
+                .andExpect(jsonPath("$.movements[0].type").value("DEBIT"))
+                .andExpect(jsonPath("$.movements[1].type").value("CREDIT"));
+
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/withdrawals"), accountB, null, "100.00", "withdraw-b"))
+                .andExpect(status().isOk());
+
+        BigDecimal balanceA = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountA);
+        BigDecimal balanceB = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountB);
+        assertEquals(0, new BigDecimal("700.00").compareTo(balanceA));
+        assertEquals(0, new BigDecimal("200.00").compareTo(balanceB));
+        assertEquals(0, new BigDecimal("900.00").compareTo(balanceA.add(balanceB)));
+
+        Integer debitCount = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_movements where movement_type = 'DEBIT'",
+                Integer.class);
+        Integer creditCount = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_movements where movement_type = 'CREDIT'",
+                Integer.class);
+        assertEquals(2, debitCount);
+        assertEquals(2, creditCount);
+    }
+
+    @Test
+    void transactionRulesRejectInsufficientFundsAndRepeatIdempotentOperations() throws Exception {
+        UUID customerId = createCustomer("802");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/withdrawals"), accountId, null, "1.00", "withdraw-empty"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("account_state_conflict"));
+
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), accountId, null, "125.25", "deposit-idempotent"))
+                .andExpect(status().isOk());
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), accountId, null, "125.25", "deposit-idempotent"))
+                .andExpect(status().isOk());
+
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        Integer operations = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations where idempotency_key = 'deposit-idempotent'",
+                Integer.class);
+        assertEquals(0, new BigDecimal("125.25").compareTo(balance));
+        assertEquals(1, operations);
+    }
+
+    @Test
+    void failedTransferRollsBackSourceDebitAndNeverCreatesMovements() throws Exception {
+        UUID customerId = createCustomer("803");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), accountId, null, "100.00", "deposit-rollback"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/transfers"), accountId,
+                        UUID.randomUUID(), "25.00", "transfer-missing"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("account_not_found"));
+
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        Integer movements = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_movements", Integer.class);
+        Integer operations = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations where idempotency_key = 'transfer-missing'",
+                Integer.class);
+        assertEquals(0, new BigDecimal("100.00").compareTo(balance));
+        assertEquals(1, movements);
+        assertEquals(0, operations);
+    }
+
+    @Test
+    void concurrentWithdrawalsSerializeAndNeverMakeSavingsNegative() throws Exception {
+        UUID customerId = createCustomer("804");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"), accountId, null, "1000.00", "deposit-concurrency"))
+                .andExpect(status().isOk());
+
+        ExecutorService executor = Executors.newFixedThreadPool(12);
+        CountDownLatch ready = new CountDownLatch(12);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger successes = new AtomicInteger();
+        AtomicInteger conflicts = new AtomicInteger();
+        List<Future<?>> futures = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            int attempt = i;
+            futures.add(executor.submit(() -> {
+                ready.countDown();
+                try {
+                    start.await();
+                    var response = mockMvc.perform(transactionRequest(
+                                    post("/api/v1/transactions/withdrawals"),
+                                    accountId, null, "100.00", "concurrent-" + attempt))
+                            .andReturn();
+                    if (response.getResponse().getStatus() == 200) {
+                        successes.incrementAndGet();
+                    } else if (response.getResponse().getStatus() == 409) {
+                        conflicts.incrementAndGet();
+                    }
+                } catch (Exception exception) {
+                    throw new RuntimeException(exception);
+                }
+            }));
+        }
+        ready.await();
+        start.countDown();
+        for (Future<?> future : futures) {
+            future.get();
+        }
+        executor.shutdown();
+
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        BigDecimal available = jdbcTemplate.queryForObject(
+                "select available_balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        assertEquals(10, successes.get());
+        assertEquals(2, conflicts.get());
+        assertEquals(0, BigDecimal.ZERO.compareTo(balance));
+        assertEquals(0, BigDecimal.ZERO.compareTo(available));
+    }
+
     private UUID createCustomer(String number) throws Exception {
         MvcResult result = mockMvc.perform(customerRequest(
                         post("/api/v1/customers"), number, "Ana Maria", "ana" + number + "@example.com", "1990-04-14"))
@@ -300,6 +454,38 @@ class BankingCoreApplicationTests {
                           "gmfExempt": %s
                         }
                         """.formatted(customerId, type, gmfExempt));
+    }
+
+    private UUID createAccount(UUID customerId, String type) throws Exception {
+        MvcResult result = mockMvc.perform(accountRequest(post("/api/v1/accounts"), customerId, type, false))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return UUID.fromString(URI.create(result.getResponse().getHeader("Location")).getPath().replaceFirst(".*/", ""));
+    }
+
+    private MockHttpServletRequestBuilder transactionRequest(
+            MockHttpServletRequestBuilder request,
+            UUID accountId,
+            UUID destinationAccountId,
+            String amount,
+            String idempotencyKey) {
+        return request.contentType(MediaType.APPLICATION_JSON)
+                .content(destinationAccountId == null
+                        ? """
+                        {
+                          "accountId": "%s",
+                          "amount": %s,
+                          "idempotencyKey": "%s"
+                        }
+                        """.formatted(accountId, amount, idempotencyKey)
+                        : """
+                        {
+                          "sourceAccountId": "%s",
+                          "destinationAccountId": "%s",
+                          "amount": %s,
+                          "idempotencyKey": "%s"
+                        }
+                        """.formatted(accountId, destinationAccountId, amount, idempotencyKey));
     }
 
     private MockHttpServletRequestBuilder customerRequest(

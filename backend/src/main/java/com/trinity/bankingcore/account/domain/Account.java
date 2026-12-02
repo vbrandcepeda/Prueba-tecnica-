@@ -5,7 +5,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/** Business account. Balance changes belong exclusively to the transaction increment. */
+/** Business account. Balance changes are exposed only to the transaction use case. */
 public class Account {
 
     private static final BigDecimal ZERO = new BigDecimal("0.00");
@@ -15,8 +15,8 @@ public class Account {
     private final String number;
     private final AccountType type;
     private AccountStatus status;
-    private final BigDecimal balance;
-    private final BigDecimal availableBalance;
+    private BigDecimal balance;
+    private BigDecimal availableBalance;
     private boolean gmfExempt;
     private final LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -100,6 +100,51 @@ public class Account {
             throw new AccountStateException("An account can only be cancelled with zero balance");
         }
         status = AccountStatus.CANCELLED;
+        updatedAt = LocalDateTime.now(clock);
+    }
+
+    public void credit(BigDecimal amount, Clock clock) {
+        validateActive();
+        BigDecimal normalized = validateAmount(amount);
+        setBalances(getBalance().add(normalized), getAvailableBalance().add(normalized), clock);
+    }
+
+    public void debit(BigDecimal amount, Clock clock) {
+        validateActive();
+        BigDecimal normalized = validateAmount(amount);
+        BigDecimal nextBalance = getBalance().subtract(normalized);
+        BigDecimal nextAvailable = getAvailableBalance().subtract(normalized);
+        if (type == AccountType.SAVINGS && nextBalance.compareTo(BigDecimal.ZERO) < 0) {
+            throw new AccountStateException("Savings accounts cannot have a negative balance");
+        }
+        if (nextAvailable.compareTo(BigDecimal.ZERO) < 0) {
+            throw new AccountStateException("Insufficient available balance");
+        }
+        setBalances(nextBalance, nextAvailable, clock);
+    }
+
+    private void validateActive() {
+        if (status != AccountStatus.ACTIVE) {
+            throw new AccountStateException("Only active accounts can execute financial transactions");
+        }
+    }
+
+    private static BigDecimal validateAmount(BigDecimal amount) {
+        if (amount == null) {
+            throw new AccountValidationException("amount", "must not be null");
+        }
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new AccountValidationException("amount", "must be greater than zero");
+        }
+        if (amount.scale() > 2) {
+            throw new AccountValidationException("amount", "must have at most 2 decimal places");
+        }
+        return amount.setScale(2);
+    }
+
+    private void setBalances(BigDecimal balance, BigDecimal availableBalance, Clock clock) {
+        this.balance = balance.setScale(2);
+        this.availableBalance = availableBalance.setScale(2);
         updatedAt = LocalDateTime.now(clock);
     }
 

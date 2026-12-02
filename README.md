@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-I-01 está integrado como `v0.1.0` e I-02 — Gestión de clientes — como `v0.2.0`. I-03 — Gestión de cuentas financieras — está listo para revisión en `feature/I03-account-management`, con versión objetivo `v0.3.0`.
+I-01 está integrado como `v0.1.0`, I-02 como `v0.2.0` e I-03 como `v0.3.0`. I-04 — Motor transaccional — está en desarrollo en `feature/I04-transaction-engine`, con versión objetivo `v0.4.0`.
 
 ## Arquitectura objetivo
 
@@ -42,6 +42,18 @@ Los endpoints aparecen en Swagger (`/swagger-ui.html`) y OpenAPI (`/v3/api-docs`
 | `POST` | `/api/v1/accounts/{id}/cancel` | Cancela solo con saldo cero |
 
 Los números son únicos, tienen diez dígitos y usan el prefijo `53` para ahorro y `33` para corriente. Los saldos usan `BigDecimal`/`NUMERIC(19,2)` y no pueden modificarse mediante la API administrativa: I-04 será el único incremento que registre movimientos y altere saldos.
+
+## Transacciones financieras (I-04)
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| `POST` | `/api/v1/transactions/deposits` | Consigna fondos |
+| `POST` | `/api/v1/transactions/withdrawals` | Retira fondos |
+| `POST` | `/api/v1/transactions/transfers` | Transfiere entre dos cuentas |
+| `GET` | `/api/v1/transactions` | Lista operaciones |
+| `GET` | `/api/v1/transactions/accounts/{accountId}/movements` | Consulta movimientos |
+
+Las solicitudes usan `amount` con hasta dos decimales y pueden incluir `idempotencyKey`. Las operaciones se persisten como registros append-only y usan bloqueo pesimista sobre las cuentas involucradas.
 
 ## Arranque local
 

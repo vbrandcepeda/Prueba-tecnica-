@@ -1,0 +1,14 @@
+package com.trinity.bankingcore.transaction.application.port.out;
+
+import com.trinity.bankingcore.transaction.domain.FinancialMovement;
+import com.trinity.bankingcore.transaction.domain.FinancialOperation;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface TransactionRepository {
+    Optional<FinancialOperation> findByIdempotencyKey(String idempotencyKey);
+    FinancialOperation save(FinancialOperation operation, List<FinancialMovement> movements);
+    List<FinancialOperation> findAll();
+    List<FinancialMovement> findMovementsByAccount(UUID accountId);
+}

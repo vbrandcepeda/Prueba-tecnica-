@@ -3,12 +3,12 @@ project:
   name: Trinity Banking Core
   target_version: v1.0.0
 increment:
-  id: I-03
-  status: READY_FOR_INTEGRATION
-  version: v0.3.0
+  id: I-04
+  status: IN_PROGRESS
+  version: v0.4.0
   evolution:
-    decision: I-03 adds accounts as the first financial product, preserving a one-way application contract from account to customer.
-    recorded_in: docs/domain/ACCOUNTS-DESIGN.md
+    decision: I-04 adds an atomic financial transaction engine for deposits, withdrawals and transfers.
+    recorded_in: docs/evidence/I-04/I04-transaction-report.md
   tags:
   - id: I01-A
     tag: v0.1.0-alpha.1
@@ -271,9 +271,9 @@ requirements:
   description: Actualizar saldo tras transacción exitosa
   increment: I-04
   test: TX-01 saldo
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-04/I04-transaction-report.md
+  sha: bc0ab22
   component: CMP-02
   deliverables:
   - ENT-03
@@ -284,9 +284,9 @@ requirements:
   description: Solo consignación, retiro y transferencia
   increment: I-04
   test: TX-02 tipos
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-04/I04-transaction-report.md
+  sha: bc0ab22
   component: CMP-03
   deliverables:
   - ENT-03
@@ -297,9 +297,9 @@ requirements:
   description: Actualizar saldo y saldo disponible
   increment: I-04
   test: TX-03 saldos
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-04/I04-transaction-report.md
+  sha: bc0ab22
   component: CMP-03
   deliverables:
   - ENT-03
@@ -310,9 +310,9 @@ requirements:
   description: Transferencia entre cuentas existentes
   increment: I-04
   test: TX-04 existencia
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-04/I04-transaction-report.md
+  sha: bc0ab22
   component: CMP-03
   deliverables:
   - ENT-03
@@ -323,9 +323,9 @@ requirements:
   description: Crédito destino y débito origen
   increment: I-04
   test: TX-05 doble movimiento y rollback
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-04/I04-transaction-report.md
+  sha: bc0ab22
   component: CMP-03
   deliverables:
   - ENT-03
@@ -336,9 +336,9 @@ requirements:
   description: Consultar estados de cuenta y movimientos
   increment: I-04
   test: TX-06 consultas
-  status: NOT_STARTED
-  evidence: null
-  sha: null
+  status: DONE
+  evidence: docs/evidence/I-04/I04-transaction-report.md
+  sha: bc0ab22
   component: CMP-03
   deliverables:
   - ENT-03

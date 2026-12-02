@@ -11,6 +11,8 @@ public interface AccountRepository {
 
     Optional<Account> findById(UUID id);
 
+    Optional<Account> findByIdForUpdate(UUID id);
+
     List<Account> findByCustomerId(UUID customerId);
 
     boolean existsByNumber(String number);
