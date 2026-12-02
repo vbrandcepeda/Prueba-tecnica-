@@ -4,7 +4,7 @@ project:
   target_version: v1.0.0
 increment:
   id: I-02
-  status: IN_PROGRESS
+  status: READY_FOR_INTEGRATION
   version: v0.2.0
   evolution:
     decision: I-01 is integrated as v0.1.0; I-02 implements customer management in consecutive work blocks.
@@ -595,9 +595,9 @@ acceptance:
 - id: G14
   description: CI
   evidence_required: run verde para SHA evaluado
-  result: NOT_RUN
-  sha: null
-  artifact: null
+  result: PASS
+  sha: a161eb2c9304022f455d71170308e0f0c0051eb3
+  artifact: https://github.com/vbrandcepeda/Prueba-tecnica-/actions/runs/46893484587
 - id: G15
   description: Arquitectura
   evidence_required: pruebas aplicables y revisión; módulos ausentes N/A justificado
@@ -662,7 +662,7 @@ deliverables:
   description: Git y CI
   path: .github/workflows/; historial
   i01_contribution: ramas, tags, pipeline
-  status: NOT_STARTED
+  status: DONE
 - id: ENT-09
   description: Expediente de evidencias
   path: docs/evidence/

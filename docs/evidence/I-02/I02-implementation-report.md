@@ -29,7 +29,7 @@ El flujo aplica arquitectura hexagonal: el controlador valida y adapta HTTP; el 
 
 - Satisfechos en I-02: `RF-CLI-01` a `RF-CLI-04`, `RF-CLI-06` a `RF-CLI-08`.
 - Diferido a I-03: `RF-CLI-05`. Todavía no existen productos/cuentas ni FK asociada; por tanto, el bloqueo de eliminación por producto no se simula. I-03 debe agregar la FK restrictiva, traducir el conflicto a HTTP 409 (`customer_has_accounts`) y probarlo contra PostgreSQL.
-- CI remoto para esta rama: no comprobado; la verificación es local. No se hizo push, merge ni se creó el tag `v0.2.0`.
+- CI remoto: [run 46893484587](https://github.com/vbrandcepeda/Prueba-tecnica-/actions/runs/46893484587) aprobado sobre `a161eb2c9304022f455d71170308e0f0c0051eb3`. El job `verify` aprobó Maven/Testcontainers, Docker Compose, Health y OpenAPI. El artefacto `surefire-reports-a161eb2c9304022f455d71170308e0f0c0051eb3` fue cargado, no está expirado y contiene los reportes JUnit. No se hizo merge ni se creó el tag `v0.2.0`.
 
 ## Conceptos para sustentar
 
