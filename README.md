@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-I-01 a I-04 están integrados y publicados hasta `v0.4.0`. I-05 — Frontend administrativo — está en desarrollo en `feature/I05-administrative-frontend`, con versión objetivo `v0.5.0`.
+I-01 a I-05 están integrados hasta `v0.5.0`. GATE-05-R remedia integridad financiera e interfaz en `feature/GATE05-integral-remediation`, con versión objetivo `v0.5.1`.
 
 ## Arquitectura objetivo
 

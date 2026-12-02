@@ -93,6 +93,9 @@ class AccountServiceTest {
             return account;
         }
 
+        @Override public Account saveAdministrative(Account account) { return save(account); }
+        @Override public Account saveBalances(Account account) { return save(account); }
+
         @Override public Optional<Account> findById(UUID id) { return values.stream().filter(a -> a.getId().equals(id)).findFirst(); }
         @Override public Optional<Account> findByIdForUpdate(UUID id) { return findById(id); }
         @Override public List<Account> findByCustomerId(UUID customerId) { return values.stream().filter(a -> a.getCustomerId().equals(customerId)).toList(); }

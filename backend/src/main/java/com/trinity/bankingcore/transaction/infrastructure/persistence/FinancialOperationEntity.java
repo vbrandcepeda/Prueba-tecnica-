@@ -31,6 +31,8 @@ class FinancialOperationEntity {
     private String status;
     @Column(name = "idempotency_key")
     private String idempotencyKey;
+    @Column(name = "idempotency_hash")
+    private String idempotencyHash;
     @Column(name = "occurred_at", nullable = false)
     private LocalDateTime occurredAt;
 
@@ -49,6 +51,7 @@ class FinancialOperationEntity {
         entity.amount = operation.amount();
         entity.status = operation.status();
         entity.idempotencyKey = operation.idempotencyKey();
+        entity.idempotencyHash = operation.idempotencyHash();
         entity.occurredAt = operation.occurredAt();
         return entity;
     }
@@ -56,6 +59,6 @@ class FinancialOperationEntity {
     FinancialOperation toDomain(List<com.trinity.bankingcore.transaction.domain.FinancialMovement> movements) {
         return new FinancialOperation(
                 id, type, sourceAccountId, destinationAccountId, amount, status,
-                idempotencyKey, occurredAt, movements);
+                idempotencyKey, idempotencyHash, occurredAt, movements);
     }
 }

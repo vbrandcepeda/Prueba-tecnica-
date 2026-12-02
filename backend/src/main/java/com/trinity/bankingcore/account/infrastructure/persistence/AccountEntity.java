@@ -70,4 +70,17 @@ class AccountEntity {
         gmfExempt = account.isGmfExempt();
         updatedAt = account.getUpdatedAt();
     }
+
+    void applyAdministrativeChange(Account account) {
+        status = account.getStatus();
+        gmfExempt = account.isGmfExempt();
+        updatedAt = account.getUpdatedAt();
+    }
+
+    void applyBalanceChange(Account account) {
+        balance = account.getBalance();
+        availableBalance = account.getAvailableBalance();
+        status = account.getStatus();
+        updatedAt = account.getUpdatedAt();
+    }
 }

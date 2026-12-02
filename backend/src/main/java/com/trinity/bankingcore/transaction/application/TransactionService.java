@@ -8,10 +8,14 @@ import com.trinity.bankingcore.transaction.application.port.in.TransactionComman
 import com.trinity.bankingcore.transaction.application.port.out.TransactionRepository;
 import com.trinity.bankingcore.transaction.domain.FinancialMovement;
 import com.trinity.bankingcore.transaction.domain.FinancialOperation;
+import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
 import com.trinity.bankingcore.transaction.domain.MovementType;
 import com.trinity.bankingcore.transaction.domain.OperationType;
 import com.trinity.bankingcore.transaction.domain.TransactionValidationException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -42,18 +46,20 @@ public class TransactionService implements ManageTransactionsUseCase {
     @Override
     public FinancialOperation deposit(TransactionCommand command) {
         BigDecimal amount = validateAmount(command.amount());
+        String hash = fingerprint(OperationType.DEPOSIT, command.sourceAccountId(), null, amount);
         FinancialOperation existing = findIdempotent(command.idempotencyKey());
         if (existing != null) {
+            verifyFingerprint(existing, hash);
             return existing;
         }
         Account account = lockAccount(command.sourceAccountId());
         account.credit(amount, clock);
-        accounts.save(account);
+        accounts.saveBalances(account);
         LocalDateTime now = LocalDateTime.now(clock);
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.DEPOSIT, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.CREDIT,
                 amount, account.getBalance(), now);
@@ -63,18 +69,20 @@ public class TransactionService implements ManageTransactionsUseCase {
     @Override
     public FinancialOperation withdraw(TransactionCommand command) {
         BigDecimal amount = validateAmount(command.amount());
+        String hash = fingerprint(OperationType.WITHDRAWAL, command.sourceAccountId(), null, amount);
         FinancialOperation existing = findIdempotent(command.idempotencyKey());
         if (existing != null) {
+            verifyFingerprint(existing, hash);
             return existing;
         }
         Account account = lockAccount(command.sourceAccountId());
         account.debit(amount, clock);
-        accounts.save(account);
+        accounts.saveBalances(account);
         LocalDateTime now = LocalDateTime.now(clock);
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.WITHDRAWAL, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.DEBIT,
                 amount, account.getBalance(), now);
@@ -90,8 +98,11 @@ public class TransactionService implements ManageTransactionsUseCase {
         if (command.sourceAccountId().equals(command.destinationAccountId())) {
             throw new TransactionValidationException("Source and destination accounts must be different");
         }
+        String hash = fingerprint(OperationType.TRANSFER,
+                command.sourceAccountId(), command.destinationAccountId(), amount);
         FinancialOperation existing = findIdempotent(command.idempotencyKey());
         if (existing != null) {
+            verifyFingerprint(existing, hash);
             return existing;
         }
         UUID firstId = command.sourceAccountId().compareTo(command.destinationAccountId()) <= 0
@@ -104,13 +115,13 @@ public class TransactionService implements ManageTransactionsUseCase {
         Account destination = first.getId().equals(command.destinationAccountId()) ? first : second;
         source.debit(amount, clock);
         destination.credit(amount, clock);
-        accounts.save(source);
-        accounts.save(destination);
+        accounts.saveBalances(source);
+        accounts.saveBalances(destination);
         LocalDateTime now = LocalDateTime.now(clock);
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.TRANSFER, source.getId(), destination.getId(), amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, now, List.of());
         FinancialMovement debit = new FinancialMovement(
                 UUID.randomUUID(), operationId, source.getId(), MovementType.DEBIT,
                 amount, source.getBalance(), now);
@@ -154,6 +165,28 @@ public class TransactionService implements ManageTransactionsUseCase {
             return null;
         }
         return idempotencyKey.trim();
+    }
+
+    private static void verifyFingerprint(FinancialOperation existing, String fingerprint) {
+        if (!fingerprint.equals(existing.idempotencyHash())) {
+            throw new IdempotencyConflictException();
+        }
+    }
+
+    private static String fingerprint(
+            OperationType type, UUID source, UUID destination, BigDecimal amount) {
+        String raw = "%s|%s|%s|%s".formatted(
+                type.name(),
+                source,
+                destination == null ? "" : destination,
+                amount.setScale(2).toPlainString());
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(raw.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to calculate idempotency fingerprint", exception);
+        }
     }
 
     private static BigDecimal validateAmount(BigDecimal amount) {

@@ -6,7 +6,28 @@ import './App.css'
 
 type Section = 'dashboard' | 'customers' | 'accounts' | 'transactions'
 
-const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 })
+const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 2 })
+
+function toCents(value: string | number): bigint {
+  const text = String(value).trim()
+  const [integer, fraction = ''] = text.split('.')
+  return BigInt(integer || '0') * 100n + BigInt((fraction + '00').slice(0, 2))
+}
+
+function formatCOP(value: string | number): string {
+  const cents = toCents(value)
+  const negative = cents < 0n
+  const absolute = negative ? -cents : cents
+  const text = `${absolute / 100n}.${(absolute % 100n).toString().padStart(2, '0')}`
+  return money.format(Number(`${negative ? '-' : ''}${text}`))
+}
+
+function formatCents(cents: bigint): string {
+  const negative = cents < 0n
+  const absolute = negative ? -cents : cents
+  const text = `${absolute / 100n}.${(absolute % 100n).toString().padStart(2, '0')}`
+  return money.format(Number(`${negative ? '-' : ''}${text}`))
+}
 
 function App() {
   const [section, setSection] = useState<Section>('dashboard')
@@ -16,6 +37,8 @@ function App() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
 
   async function refresh() {
     setLoading(true)
@@ -56,7 +79,7 @@ function App() {
   }, [])
 
   const totalBalance = useMemo(
-    () => accounts.reduce((sum, account) => sum + Number(account.balance), 0),
+    () => accounts.reduce((sum, account) => sum + toCents(account.balance), 0n),
     [accounts],
   )
 
@@ -67,15 +90,22 @@ function App() {
     setError('')
     setMessage('')
     try {
-      await api.customers.create({
+      const body = {
         identificationType: String(form.get('identificationType')),
         identificationNumber: String(form.get('identificationNumber')),
         firstNames: String(form.get('firstNames')),
         lastName: String(form.get('lastName')),
         email: String(form.get('email') || ''),
         birthDate: String(form.get('birthDate')),
-      } as Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>)
-      setMessage('Cliente registrado.')
+      } as Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>
+      if (editingCustomer) {
+        await api.customers.update(editingCustomer.id, body)
+        setMessage('Cliente actualizado.')
+        setEditingCustomer(null)
+      } else {
+        await api.customers.create(body)
+        setMessage('Cliente registrado.')
+      }
       formElement.reset()
       await refresh()
     } catch (exception) {
@@ -114,9 +144,11 @@ function App() {
 
   async function runTransaction(event: FormEvent<HTMLFormElement>, kind: 'deposit' | 'withdraw' | 'transfer') {
     event.preventDefault()
+    if (submitting) return
+    setSubmitting(true)
     const formElement = event.currentTarget
     const form = new FormData(formElement)
-    const amount = Number(form.get('amount'))
+    const amount = String(form.get('amount'))
     const key = `${kind}-${crypto.randomUUID()}`
     try {
       if (kind === 'deposit') {
@@ -136,6 +168,8 @@ function App() {
       await refresh()
     } catch (exception) {
       setError(exception instanceof Error ? exception.message : 'La operación fue rechazada')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -175,11 +209,25 @@ function App() {
         {loading ? <p className="loading">Cargando datos reales…</p> : section === 'dashboard' ? (
           <Dashboard customers={customers} accounts={accounts} operations={operations} totalBalance={totalBalance} />
         ) : section === 'customers' ? (
-          <Customers customers={customers} createCustomer={createCustomer} deleteCustomer={deleteCustomer} />
+          <Customers
+            customers={customers}
+            createCustomer={createCustomer}
+            deleteCustomer={deleteCustomer}
+            editingCustomer={editingCustomer}
+            startEdit={setEditingCustomer}
+            cancelEdit={() => setEditingCustomer(null)}
+          />
         ) : section === 'accounts' ? (
-          <Accounts accounts={accounts} customers={customers} createAccount={createAccount} />
+          <Accounts
+            accounts={accounts}
+            customers={customers}
+            createAccount={createAccount}
+            refresh={refresh}
+            setMessage={setMessage}
+            setError={setError}
+          />
         ) : (
-          <Transactions accounts={accounts} operations={operations} runTransaction={runTransaction} />
+          <Transactions accounts={accounts} operations={operations} runTransaction={runTransaction} submitting={submitting} />
         )}
       </main>
     </div>
@@ -187,14 +235,14 @@ function App() {
 }
 
 function Dashboard({ customers, accounts, operations, totalBalance }: {
-  customers: Customer[]; accounts: Account[]; operations: Operation[]; totalBalance: number
+  customers: Customer[]; accounts: Account[]; operations: Operation[]; totalBalance: bigint
 }) {
   return (
     <>
       <section className="cards">
         <article><span>Clientes registrados</span><strong>{customers.length}</strong></article>
         <article><span>Cuentas activas</span><strong>{accounts.filter(account => account.status === 'ACTIVE').length}</strong></article>
-        <article><span>Saldo total</span><strong>{money.format(totalBalance)}</strong></article>
+        <article><span>Saldo total</span><strong>{formatCents(totalBalance)}</strong></article>
         <article><span>Operaciones</span><strong>{operations.length}</strong></article>
       </section>
       <section className="panel">
@@ -206,21 +254,27 @@ function Dashboard({ customers, accounts, operations, totalBalance }: {
   )
 }
 
-function Customers({ customers, createCustomer, deleteCustomer }: {
-  customers: Customer[]; createCustomer: (event: FormEvent<HTMLFormElement>) => Promise<void>; deleteCustomer: (id: string) => Promise<void>
+function Customers({ customers, createCustomer, deleteCustomer, editingCustomer, startEdit, cancelEdit }: {
+  customers: Customer[];
+  createCustomer: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  deleteCustomer: (id: string) => Promise<void>;
+  editingCustomer: Customer | null;
+  startEdit: (customer: Customer) => void;
+  cancelEdit: () => void;
 }) {
   return (
     <div className="grid">
       <section className="panel">
-        <h2>Registrar cliente</h2>
+        <h2>{editingCustomer ? 'Editar cliente' : 'Registrar cliente'}</h2>
         <form onSubmit={createCustomer} className="form">
-          <label>Tipo<select name="identificationType" required><option value="CC">CC</option><option value="CE">CE</option><option value="PP">Pasaporte</option></select></label>
-          <label>Número<input name="identificationNumber" required minLength={1} /></label>
-          <label>Nombres<input name="firstNames" required minLength={2} /></label>
-          <label>Apellido<input name="lastName" required minLength={2} /></label>
-          <label>Correo<input name="email" type="email" /></label>
-          <label>Fecha de nacimiento<input name="birthDate" type="date" required /></label>
-          <button className="primary" type="submit">Registrar</button>
+          <label>Tipo<select name="identificationType" defaultValue={editingCustomer?.identificationType || 'CC'} required><option value="CC">CC</option><option value="CE">CE</option><option value="PP">Pasaporte</option></select></label>
+          <label>Número<input name="identificationNumber" defaultValue={editingCustomer?.identificationNumber || ''} required minLength={1} /></label>
+          <label>Nombres<input name="firstNames" defaultValue={editingCustomer?.firstNames || ''} required minLength={2} /></label>
+          <label>Apellido<input name="lastName" defaultValue={editingCustomer?.lastName || ''} required minLength={2} /></label>
+          <label>Correo<input name="email" type="email" defaultValue={editingCustomer?.email || ''} /></label>
+          <label>Fecha de nacimiento<input name="birthDate" type="date" defaultValue={editingCustomer?.birthDate || ''} required /></label>
+          <button className="primary" type="submit">{editingCustomer ? 'Guardar cambios' : 'Registrar'}</button>
+          {editingCustomer && <button type="button" onClick={cancelEdit}>Cancelar edición</button>}
         </form>
       </section>
       <section className="panel wide">
@@ -231,16 +285,36 @@ function Customers({ customers, createCustomer, deleteCustomer }: {
               <td>{customer.identificationType} {customer.identificationNumber}</td>
               <td>{customer.firstNames} {customer.lastName}</td>
               <td>{customer.email || '—'}</td>
-              <td><button className="danger" onClick={() => void deleteCustomer(customer.id)}>Eliminar</button></td>
+              <td>
+                <button onClick={() => startEdit(customer)}>Editar</button>{' '}
+                <button className="danger" onClick={() => void deleteCustomer(customer.id)}>Eliminar</button>
+              </td>
             </tr>)}</tbody></table></div>}
       </section>
     </div>
   )
 }
 
-function Accounts({ accounts, customers, createAccount }: {
-  accounts: Account[]; customers: Customer[]; createAccount: (event: FormEvent<HTMLFormElement>) => Promise<void>
+function Accounts({ accounts, customers, createAccount, refresh, setMessage, setError }: {
+  accounts: Account[];
+  customers: Customer[];
+  createAccount: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  refresh: () => Promise<void>;
+  setMessage: (message: string) => void;
+  setError: (error: string) => void;
 }) {
+  async function accountAction(id: string, action: 'activate' | 'inactivate' | 'cancel' | 'gmf', gmfExempt = true) {
+    try {
+      if (action === 'activate') await api.accounts.activate(id)
+      if (action === 'inactivate') await api.accounts.inactivate(id)
+      if (action === 'cancel') await api.accounts.cancel(id)
+      if (action === 'gmf') await api.accounts.updateGmf(id, gmfExempt)
+      setMessage(action === 'cancel' ? 'Cuenta cancelada.' : 'Cuenta actualizada.')
+      await refresh()
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'No fue posible actualizar la cuenta')
+    }
+  }
   return (
     <div className="grid">
       <section className="panel">
@@ -256,20 +330,30 @@ function Accounts({ accounts, customers, createAccount }: {
       <section className="panel wide">
         <h2>Cuentas ({accounts.length})</h2>
         {accounts.length === 0 ? <p className="empty">No hay cuentas registradas.</p> :
-          <div className="table-wrap"><table><thead><tr><th>Número</th><th>Tipo</th><th>Estado</th><th>Saldo</th><th>Disponible</th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th>Número</th><th>Tipo</th><th>Estado</th><th>Saldo</th><th>Disponible</th><th>Acciones</th></tr></thead>
             <tbody>{accounts.map(account => <tr key={account.id}>
               <td>{account.number}</td><td>{account.type === 'SAVINGS' ? 'Ahorros' : 'Corriente'}</td>
               <td><span className={`status ${account.status.toLowerCase()}`}>{account.status}</span></td>
-              <td>{money.format(Number(account.balance))}</td><td>{money.format(Number(account.availableBalance))}</td>
+              <td>{formatCOP(account.balance)}</td><td>{formatCOP(account.availableBalance)}</td>
+              <td>
+                {account.status === 'INACTIVE'
+                  ? <button onClick={() => void accountAction(account.id, 'activate')}>Activar</button>
+                  : account.status === 'ACTIVE'
+                    ? <button onClick={() => void accountAction(account.id, 'inactivate')}>Inactivar</button>
+                    : null}{' '}
+                <button onClick={() => void accountAction(account.id, 'gmf', !account.gmfExempt)}>GMF</button>{' '}
+                <button className="danger" onClick={() => void accountAction(account.id, 'cancel')}>Cancelar</button>
+              </td>
             </tr>)}</tbody></table></div>}
       </section>
     </div>
   )
 }
 
-function Transactions({ accounts, operations, runTransaction }: {
+function Transactions({ accounts, operations, runTransaction, submitting }: {
   accounts: Account[]; operations: Operation[];
-  runTransaction: (event: FormEvent<HTMLFormElement>, kind: 'deposit' | 'withdraw' | 'transfer') => Promise<void>
+  runTransaction: (event: FormEvent<HTMLFormElement>, kind: 'deposit' | 'withdraw' | 'transfer') => Promise<void>;
+  submitting: boolean;
 }) {
   return (
     <div className="grid">
@@ -282,7 +366,9 @@ function Transactions({ accounts, operations, runTransaction }: {
               <label>Destino<select name="destinationAccountId" required><option value="">Seleccione</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.number}</option>)}</select></label>
             </> : <label>Cuenta<select name="accountId" required><option value="">Seleccione</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.number}</option>)}</select></label>}
             <label>Monto<input name="amount" type="number" min="0.01" step="0.01" required /></label>
-            <button className="primary" type="submit" disabled={accounts.length === 0}>Confirmar</button>
+            <button className="primary" type="submit" disabled={accounts.length === 0 || submitting}>
+              {submitting ? 'Procesando…' : 'Confirmar'}
+            </button>
           </form>
         </section>
       ))}
@@ -300,7 +386,7 @@ function OperationsTable({ operations }: { operations: Operation[] }) {
       <td>{labels[operation.type]}</td>
       <td>{operation.sourceAccountId?.slice(0, 8) || '—'}</td>
       <td>{operation.destinationAccountId?.slice(0, 8) || '—'}</td>
-      <td>{money.format(Number(operation.amount))}</td>
+      <td>{formatCOP(operation.amount)}</td>
       <td><span className="status active">{operation.status}</span></td>
     </tr>)}</tbody></table></div>
 }

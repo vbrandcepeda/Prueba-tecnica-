@@ -13,6 +13,7 @@ public record FinancialOperation(
         BigDecimal amount,
         String status,
         String idempotencyKey,
+        String idempotencyHash,
         LocalDateTime occurredAt,
         List<FinancialMovement> movements) {
 }
