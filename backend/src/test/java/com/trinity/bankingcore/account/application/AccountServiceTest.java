@@ -96,6 +96,7 @@ class AccountServiceTest {
         @Override public Optional<Account> findById(UUID id) { return values.stream().filter(a -> a.getId().equals(id)).findFirst(); }
         @Override public Optional<Account> findByIdForUpdate(UUID id) { return findById(id); }
         @Override public List<Account> findByCustomerId(UUID customerId) { return values.stream().filter(a -> a.getCustomerId().equals(customerId)).toList(); }
+        @Override public List<Account> findAll() { return List.copyOf(values); }
         @Override public boolean existsByNumber(String number) { return values.stream().anyMatch(a -> a.getNumber().equals(number)); }
         @Override public boolean existsByCustomerId(UUID customerId) { return !findByCustomerId(customerId).isEmpty(); }
     }

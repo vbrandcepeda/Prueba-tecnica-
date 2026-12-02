@@ -30,6 +30,12 @@ public class AccountController {
         this.accounts = accounts;
     }
 
+    @GetMapping
+    @Operation(summary = "List all financial accounts")
+    public List<AccountResponse> list() {
+        return accounts.list().stream().map(AccountResponse::from).toList();
+    }
+
     @PostMapping
     @Operation(summary = "Create an account for an existing customer")
     @ApiResponses({

@@ -23,12 +23,26 @@ jobs:
           cache: maven
       - name: Verify backend and integration tests
         run: ./backend/mvnw -f backend/pom.xml clean verify
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and verify frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
       - name: Build and start the integrated stack
         run: docker compose up --build --detach --wait
       - name: Verify operational endpoints
         run: |
           curl --fail --retry 10 --retry-delay 3 http://127.0.0.1:8088/actuator/health
           curl --fail http://127.0.0.1:8088/v3/api-docs
+          curl --fail --retry 10 --retry-delay 3 http://127.0.0.1:5173/
+          curl --fail http://127.0.0.1:5173/api/v1/customers
       - name: Upload JUnit reports
         if: always()
         uses: actions/upload-artifact@v4

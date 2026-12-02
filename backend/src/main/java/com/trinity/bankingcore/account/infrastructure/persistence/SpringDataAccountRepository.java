@@ -10,6 +10,8 @@ import jakarta.persistence.LockModeType;
 
 interface SpringDataAccountRepository extends JpaRepository<AccountEntity, UUID> {
 
+    List<AccountEntity> findAllByOrderByCreatedAtAsc();
+
     List<AccountEntity> findByCustomerIdOrderByCreatedAtAsc(UUID customerId);
 
     boolean existsByNumber(String number);
