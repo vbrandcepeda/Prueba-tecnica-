@@ -76,6 +76,7 @@ class BankingCoreApplicationTests {
 
     @BeforeEach
     void clearCustomers() {
+        jdbcTemplate.update("delete from banking.accounts");
         jdbcTemplate.update("delete from banking.customers");
     }
 
@@ -206,6 +207,99 @@ class BankingCoreApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString(
                         "/api/v1/customers")));
+    }
+
+    @Test
+    void accountApiCreatesBothTypesManagesStatesAndProtectsLinkedCustomer() throws Exception {
+        UUID customerId = createCustomer("789");
+
+        MvcResult savings = mockMvc.perform(accountRequest(post("/api/v1/accounts"), customerId, "SAVINGS", true))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.number").value(org.hamcrest.Matchers.matchesPattern("53\\d{8}")))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.balance").value(0))
+                .andExpect(jsonPath("$.gmfExempt").value(true))
+                .andReturn();
+        UUID accountId = UUID.fromString(savings.getResponse().getContentAsString().replaceAll(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1"));
+        String accountNumber = jdbcTemplate.queryForObject(
+                "select account_number from banking.accounts where id = ?", String.class, accountId);
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () -> jdbcTemplate.update(
+                        """
+                        insert into banking.accounts
+                            (id, customer_id, account_number, account_type, status, balance, available_balance, gmf_exempt, created_at, updated_at)
+                        values (?, ?, ?, 'SAVINGS', 'ACTIVE', 0.00, 0.00, false, now(), now())
+                        """,
+                        UUID.randomUUID(), customerId, accountNumber));
+
+        mockMvc.perform(accountRequest(post("/api/v1/accounts"), customerId, "CHECKING", false))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.number").value(org.hamcrest.Matchers.matchesPattern("33\\d{8}")))
+                .andExpect(jsonPath("$.type").value("CHECKING"));
+        mockMvc.perform(get("/api/v1/accounts/customer/{customerId}", customerId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(put("/api/v1/accounts/{id}", accountId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"gmfExempt\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gmfExempt").value(false));
+        mockMvc.perform(post("/api/v1/accounts/{id}/inactivate", accountId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INACTIVE"));
+        mockMvc.perform(post("/api/v1/accounts/{id}/activate", accountId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        mockMvc.perform(delete("/api/v1/customers/{id}", customerId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("customer_has_accounts"));
+    }
+
+    @Test
+    void accountApiRejectsMissingCustomerAndCancellationWithBalanceThenAllowsZeroBalance() throws Exception {
+        mockMvc.perform(accountRequest(post("/api/v1/accounts"), UUID.randomUUID(), "SAVINGS", false))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("customer_not_found"));
+
+        UUID customerId = createCustomer("790");
+        MvcResult created = mockMvc.perform(accountRequest(post("/api/v1/accounts"), customerId, "SAVINGS", false))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID accountId = UUID.fromString(created.getResponse().getContentAsString().replaceAll(".*\\\"id\\\":\\\"([^\\\"]+).*", "$1"));
+        jdbcTemplate.update("update banking.accounts set balance = 5.00, available_balance = 5.00 where id = ?", accountId);
+        mockMvc.perform(post("/api/v1/accounts/{id}/cancel", accountId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("account_state_conflict"));
+        jdbcTemplate.update("update banking.accounts set balance = 0.00, available_balance = 0.00 where id = ?", accountId);
+        mockMvc.perform(post("/api/v1/accounts/{id}/cancel", accountId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        mockMvc.perform(post("/api/v1/accounts/{id}/activate", accountId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("account_state_conflict"));
+    }
+
+    private UUID createCustomer(String number) throws Exception {
+        MvcResult result = mockMvc.perform(customerRequest(
+                        post("/api/v1/customers"), number, "Ana Maria", "ana" + number + "@example.com", "1990-04-14"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String location = result.getResponse().getHeader("Location");
+        return UUID.fromString(URI.create(location).getPath().replaceFirst(".*/", ""));
+    }
+
+    private MockHttpServletRequestBuilder accountRequest(
+            MockHttpServletRequestBuilder request, UUID customerId, String type, boolean gmfExempt) {
+        return request.contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "customerId": "%s",
+                          "type": "%s",
+                          "gmfExempt": %s
+                        }
+                        """.formatted(customerId, type, gmfExempt));
     }
 
     private MockHttpServletRequestBuilder customerRequest(

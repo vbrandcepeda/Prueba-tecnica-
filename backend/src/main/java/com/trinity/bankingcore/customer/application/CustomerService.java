@@ -3,8 +3,10 @@ package com.trinity.bankingcore.customer.application;
 import com.trinity.bankingcore.customer.application.port.in.CustomerCommand;
 import com.trinity.bankingcore.customer.application.port.in.ManageCustomersUseCase;
 import com.trinity.bankingcore.customer.application.port.out.CustomerRepository;
+import com.trinity.bankingcore.customer.application.port.out.CustomerAccountReferenceChecker;
 import com.trinity.bankingcore.customer.domain.Customer;
 import com.trinity.bankingcore.customer.domain.CustomerAlreadyExistsException;
+import com.trinity.bankingcore.customer.domain.CustomerHasAccountsException;
 import com.trinity.bankingcore.customer.domain.CustomerNotFoundException;
 import java.time.Clock;
 import java.util.List;
@@ -18,15 +20,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerService implements ManageCustomersUseCase {
 
     private final CustomerRepository customers;
+    private final CustomerAccountReferenceChecker accountReferences;
     private final Clock clock;
 
     @Autowired
-    public CustomerService(CustomerRepository customers) {
-        this(customers, Clock.systemDefaultZone());
+    public CustomerService(CustomerRepository customers, CustomerAccountReferenceChecker accountReferences) {
+        this(customers, accountReferences, Clock.systemDefaultZone());
     }
 
     public CustomerService(CustomerRepository customers, Clock clock) {
+        this(customers, customerId -> false, clock);
+    }
+
+    public CustomerService(CustomerRepository customers, CustomerAccountReferenceChecker accountReferences, Clock clock) {
         this.customers = customers;
+        this.accountReferences = accountReferences;
         this.clock = clock;
     }
 
@@ -73,7 +81,11 @@ public class CustomerService implements ManageCustomersUseCase {
 
     @Override
     public void delete(UUID id) {
-        customers.delete(get(id));
+        Customer customer = get(id);
+        if (accountReferences.hasAccountsFor(id)) {
+            throw new CustomerHasAccountsException(id);
+        }
+        customers.delete(customer);
     }
 
     private void ensureIdentificationIsAvailable(Customer customer, UUID excludingId) {
