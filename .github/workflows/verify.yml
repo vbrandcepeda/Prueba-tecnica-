@@ -29,6 +29,13 @@ jobs:
         run: |
           curl --fail --retry 10 --retry-delay 3 http://127.0.0.1:8088/actuator/health
           curl --fail http://127.0.0.1:8088/v3/api-docs
+      - name: Upload JUnit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-${{ github.sha }}
+          path: backend/target/surefire-reports/
+          if-no-files-found: warn
       - name: Capture compose diagnostics
         if: always()
         run: docker compose logs --no-color
