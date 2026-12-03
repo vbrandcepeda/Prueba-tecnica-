@@ -9,17 +9,21 @@ test('loads the integrated administrative frontend', async ({ page }) => {
 })
 
 test('executes the complete financial acceptance circuit', async ({ page }) => {
-  const suffix = Date.now().toString().slice(-6)
+  const suffix = Date.now().toString().slice(-8)
   const customerName = `Residual${suffix}`
+  const customerEmail = `residual-${suffix}@example.test`
   await page.goto('/')
   await page.getByRole('button', { name: 'Clientes' }).click()
   await page.getByLabel('Número').fill(`99${suffix}`)
   await page.getByLabel('Nombres').fill(customerName)
   await page.getByLabel('Apellido').fill('User')
-  await page.getByLabel('Correo').fill('residual@example.com')
+  await page.getByLabel('Correo').fill(customerEmail)
   await page.getByLabel('Fecha de nacimiento').fill('1990-01-01')
+  const customerResponse = page.waitForResponse(response =>
+    response.url().includes('/api/v1/customers') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Registrar' }).click()
-  await expect(page.getByText(new RegExp(`${customerName} User`))).toBeVisible()
+  expect((await customerResponse).status()).toBe(201)
+  await expect(page.getByText(`${customerName} User`)).toBeVisible({ timeout: 15_000 })
 
   await page.getByRole('button', { name: 'Cuentas' }).click()
   await page.getByLabel('Titular').selectOption({ label: `${customerName} User` })

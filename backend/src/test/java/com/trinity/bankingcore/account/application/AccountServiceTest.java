@@ -10,6 +10,8 @@ import com.trinity.bankingcore.account.application.port.out.AccountRepository;
 import com.trinity.bankingcore.account.domain.Account;
 import com.trinity.bankingcore.account.domain.AccountNotFoundException;
 import com.trinity.bankingcore.account.domain.AccountNumberAlreadyExistsException;
+import com.trinity.bankingcore.account.domain.AccountStateException;
+import com.trinity.bankingcore.account.domain.AccountStatus;
 import com.trinity.bankingcore.account.domain.AccountType;
 import com.trinity.bankingcore.customer.application.port.in.CustomerCommand;
 import com.trinity.bankingcore.customer.application.port.in.ManageCustomersUseCase;
@@ -55,6 +57,53 @@ class AccountServiceTest {
                 () -> service.create(new AccountCommand(UUID.randomUUID(), AccountType.SAVINGS, false)));
     }
 
+    @Test
+    void managesAccountQueriesGmfAndPermittedStateTransitions() {
+        UUID customerId = UUID.randomUUID();
+        InMemoryAccounts accounts = new InMemoryAccounts(false);
+        Account account = Account.create(customerId, AccountType.SAVINGS, "5300000003", false, CLOCK);
+        accounts.values.add(account);
+        AccountService service = new AccountService(
+                accounts, new SequenceNumbers("5300000004"), knownCustomer(customerId), CLOCK);
+
+        assertEquals(account, service.get(account.getId()));
+        assertEquals(List.of(account), service.list());
+        assertEquals(List.of(account), service.listByCustomer(customerId));
+        assertEquals(true, service.updateGmfExempt(account.getId(), true).isGmfExempt());
+        assertEquals(AccountStatus.INACTIVE, service.inactivate(account.getId()).getStatus());
+        assertEquals(AccountStatus.ACTIVE, service.activate(account.getId()).getStatus());
+        assertEquals(AccountStatus.CANCELLED, service.cancel(account.getId()).getStatus());
+        assertThrows(AccountStateException.class, () -> service.cancel(account.getId()));
+    }
+
+    @Test
+    void rejectsAdministrativeChangesForMissingAccountsAndExhaustedNumberRetries() {
+        UUID missingId = UUID.randomUUID();
+        InMemoryAccounts accounts = new InMemoryAccounts(false);
+        AccountService service = new AccountService(
+                accounts, new SequenceNumbers("5300000005"), knownCustomer(UUID.randomUUID()), CLOCK);
+
+        assertThrows(AccountNotFoundException.class, () -> service.get(missingId));
+        assertThrows(AccountNotFoundException.class, () -> service.updateGmfExempt(missingId, true));
+        assertThrows(AccountNotFoundException.class, () -> service.activate(missingId));
+        assertThrows(AccountNotFoundException.class, () -> service.inactivate(missingId));
+        assertThrows(AccountNotFoundException.class, () -> service.cancel(missingId));
+        assertThrows(CustomerNotFoundException.class, () -> service.listByCustomer(missingId));
+
+        UUID customerId = UUID.randomUUID();
+        accounts.values.add(Account.create(customerId, AccountType.SAVINGS, "5300000006", false, CLOCK));
+        AccountService retriesExhausted = new AccountService(
+                accounts,
+                new SequenceNumbers(
+                        "5300000006", "5300000006", "5300000006", "5300000006",
+                        "5300000006", "5300000006", "5300000006", "5300000006"),
+                knownCustomer(customerId),
+                CLOCK);
+        assertThrows(
+                AccountNumberAlreadyExistsException.class,
+                () -> retriesExhausted.create(new AccountCommand(customerId, AccountType.SAVINGS, false)));
+    }
+
     private ManageCustomersUseCase knownCustomer(UUID id) {
         Customer customer = Customer.reconstitute(
                 id, "CC", "123", "Ana Maria", "Lopez", null, LocalDate.of(1990, 1, 1),
@@ -89,6 +138,7 @@ class AccountServiceTest {
                 collision = false;
                 throw new AccountNumberAlreadyExistsException();
             }
+            values.removeIf(value -> value.getId().equals(account.getId()));
             values.add(account);
             return account;
         }

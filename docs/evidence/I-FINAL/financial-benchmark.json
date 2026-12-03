@@ -1,0 +1,598 @@
+{
+  "run_id": "50cf48b5970d4a3a96a3b805a4520685",
+  "base_url": "http://127.0.0.1:8088",
+  "iterations_per_worker": 2,
+  "workers": [
+    1,
+    10,
+    25,
+    50
+  ],
+  "invariants": {
+    "deposit_successes": 172,
+    "withdrawal_successes": 172,
+    "final_total": "1000000.00",
+    "available_matches_ledger_balance": true,
+    "statement_closing_matches_account_balance": true
+  },
+  "docker_resource_peaks": {
+    "containers": {
+      "prueba-tecnica--frontend-1": {
+        "peak_cpu_percent": 0.0,
+        "peak_memory_mib": 8.309
+      },
+      "prueba-tecnica--backend-1": {
+        "peak_cpu_percent": 556.97,
+        "peak_memory_mib": 465.0
+      },
+      "prueba-tecnica--db-1": {
+        "peak_cpu_percent": 58.5,
+        "peak_memory_mib": 54.38
+      }
+    },
+    "sampling_errors": []
+  },
+  "results": [
+    {
+      "scenario": "customer-search",
+      "concurrency": 1,
+      "completed": 2,
+      "successes": 2,
+      "errors": 0,
+      "elapsed_seconds": 0.382,
+      "throughput_requests_per_second": 5.23,
+      "p50_ms": 151.23,
+      "p95_ms": 179.73,
+      "p99_ms": 179.73,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000000.00",
+        "0.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "accounts-list",
+      "concurrency": 1,
+      "completed": 2,
+      "successes": 2,
+      "errors": 0,
+      "elapsed_seconds": 0.424,
+      "throughput_requests_per_second": 4.72,
+      "p50_ms": 141.25,
+      "p95_ms": 272.68,
+      "p99_ms": 272.68,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000000.00",
+        "0.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transaction-list",
+      "concurrency": 1,
+      "completed": 2,
+      "successes": 2,
+      "errors": 0,
+      "elapsed_seconds": 0.145,
+      "throughput_requests_per_second": 13.79,
+      "p50_ms": 59.52,
+      "p95_ms": 71.42,
+      "p99_ms": 71.42,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000000.00",
+        "0.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "statement-period",
+      "concurrency": 1,
+      "completed": 2,
+      "successes": 2,
+      "errors": 0,
+      "elapsed_seconds": 0.205,
+      "throughput_requests_per_second": 9.76,
+      "p50_ms": 78.61,
+      "p95_ms": 112.1,
+      "p99_ms": 112.1,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000000.00",
+        "0.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "deposit",
+      "concurrency": 1,
+      "completed": 2,
+      "successes": 2,
+      "errors": 0,
+      "elapsed_seconds": 0.372,
+      "throughput_requests_per_second": 5.38,
+      "p50_ms": 106.36,
+      "p95_ms": 250.45,
+      "p99_ms": 250.45,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000002.00",
+        "0.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "withdrawal",
+      "concurrency": 1,
+      "completed": 2,
+      "successes": 2,
+      "errors": 0,
+      "elapsed_seconds": 0.872,
+      "throughput_requests_per_second": 2.29,
+      "p50_ms": 138.64,
+      "p95_ms": 729.89,
+      "p99_ms": 729.89,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000000.00",
+        "0.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transfer",
+      "concurrency": 1,
+      "completed": 2,
+      "successes": 2,
+      "errors": 0,
+      "elapsed_seconds": 0.219,
+      "throughput_requests_per_second": 9.14,
+      "p50_ms": 92.82,
+      "p95_ms": 123.92,
+      "p99_ms": 123.92,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999998.00",
+        "2.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "customer-search",
+      "concurrency": 10,
+      "completed": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 0.28,
+      "throughput_requests_per_second": 71.41,
+      "p50_ms": 108.24,
+      "p95_ms": 154.84,
+      "p99_ms": 157.39,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999998.00",
+        "2.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "accounts-list",
+      "concurrency": 10,
+      "completed": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 2.862,
+      "throughput_requests_per_second": 6.99,
+      "p50_ms": 690.08,
+      "p95_ms": 2050.25,
+      "p99_ms": 2701.63,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999998.00",
+        "2.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transaction-list",
+      "concurrency": 10,
+      "completed": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 0.456,
+      "throughput_requests_per_second": 43.84,
+      "p50_ms": 96.75,
+      "p95_ms": 208.58,
+      "p99_ms": 240.34,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999998.00",
+        "2.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "statement-period",
+      "concurrency": 10,
+      "completed": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 0.37,
+      "throughput_requests_per_second": 54.07,
+      "p50_ms": 102.57,
+      "p95_ms": 153.63,
+      "p99_ms": 155.2,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999998.00",
+        "2.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "deposit",
+      "concurrency": 10,
+      "completed": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 0.749,
+      "throughput_requests_per_second": 26.71,
+      "p50_ms": 157.17,
+      "p95_ms": 602.97,
+      "p99_ms": 643.46,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000018.00",
+        "2.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "withdrawal",
+      "concurrency": 10,
+      "completed": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 0.76,
+      "throughput_requests_per_second": 26.32,
+      "p50_ms": 180.98,
+      "p95_ms": 509.22,
+      "p99_ms": 563.79,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999998.00",
+        "2.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transfer",
+      "concurrency": 10,
+      "completed": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 1.029,
+      "throughput_requests_per_second": 19.44,
+      "p50_ms": 183.09,
+      "p95_ms": 728.78,
+      "p99_ms": 920.54,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999978.00",
+        "22.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "customer-search",
+      "concurrency": 25,
+      "completed": 50,
+      "successes": 50,
+      "errors": 0,
+      "elapsed_seconds": 0.302,
+      "throughput_requests_per_second": 165.7,
+      "p50_ms": 117.21,
+      "p95_ms": 168.29,
+      "p99_ms": 230.7,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999978.00",
+        "22.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "accounts-list",
+      "concurrency": 25,
+      "completed": 50,
+      "successes": 50,
+      "errors": 0,
+      "elapsed_seconds": 0.283,
+      "throughput_requests_per_second": 176.67,
+      "p50_ms": 85.62,
+      "p95_ms": 180.55,
+      "p99_ms": 186.69,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999978.00",
+        "22.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transaction-list",
+      "concurrency": 25,
+      "completed": 50,
+      "successes": 50,
+      "errors": 0,
+      "elapsed_seconds": 0.34,
+      "throughput_requests_per_second": 147.2,
+      "p50_ms": 108.05,
+      "p95_ms": 161.81,
+      "p99_ms": 167.48,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999978.00",
+        "22.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "statement-period",
+      "concurrency": 25,
+      "completed": 50,
+      "successes": 50,
+      "errors": 0,
+      "elapsed_seconds": 0.787,
+      "throughput_requests_per_second": 63.57,
+      "p50_ms": 274.41,
+      "p95_ms": 634.63,
+      "p99_ms": 655.84,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999978.00",
+        "22.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "deposit",
+      "concurrency": 25,
+      "completed": 50,
+      "successes": 50,
+      "errors": 0,
+      "elapsed_seconds": 1.933,
+      "throughput_requests_per_second": 25.87,
+      "p50_ms": 640.86,
+      "p95_ms": 1462.52,
+      "p99_ms": 1617.45,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000028.00",
+        "22.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "withdrawal",
+      "concurrency": 25,
+      "completed": 50,
+      "successes": 50,
+      "errors": 0,
+      "elapsed_seconds": 1.374,
+      "throughput_requests_per_second": 36.38,
+      "p50_ms": 481.04,
+      "p95_ms": 1070.58,
+      "p99_ms": 1237.86,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999978.00",
+        "22.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transfer",
+      "concurrency": 25,
+      "completed": 50,
+      "successes": 50,
+      "errors": 0,
+      "elapsed_seconds": 2.014,
+      "throughput_requests_per_second": 24.82,
+      "p50_ms": 726.38,
+      "p95_ms": 1178.36,
+      "p99_ms": 1362.55,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999928.00",
+        "72.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "customer-search",
+      "concurrency": 50,
+      "completed": 100,
+      "successes": 100,
+      "errors": 0,
+      "elapsed_seconds": 0.687,
+      "throughput_requests_per_second": 145.55,
+      "p50_ms": 185.06,
+      "p95_ms": 266.84,
+      "p99_ms": 283.35,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999928.00",
+        "72.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "accounts-list",
+      "concurrency": 50,
+      "completed": 100,
+      "successes": 100,
+      "errors": 0,
+      "elapsed_seconds": 0.588,
+      "throughput_requests_per_second": 169.99,
+      "p50_ms": 212.38,
+      "p95_ms": 336.98,
+      "p99_ms": 357.29,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999928.00",
+        "72.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transaction-list",
+      "concurrency": 50,
+      "completed": 100,
+      "successes": 100,
+      "errors": 0,
+      "elapsed_seconds": 0.928,
+      "throughput_requests_per_second": 107.77,
+      "p50_ms": 338.65,
+      "p95_ms": 527.51,
+      "p99_ms": 574.17,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999928.00",
+        "72.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "statement-period",
+      "concurrency": 50,
+      "completed": 100,
+      "successes": 100,
+      "errors": 0,
+      "elapsed_seconds": 0.607,
+      "throughput_requests_per_second": 164.67,
+      "p50_ms": 219.3,
+      "p95_ms": 382.06,
+      "p99_ms": 422.34,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999928.00",
+        "72.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "deposit",
+      "concurrency": 50,
+      "completed": 100,
+      "successes": 100,
+      "errors": 0,
+      "elapsed_seconds": 2.31,
+      "throughput_requests_per_second": 43.29,
+      "p50_ms": 693.81,
+      "p95_ms": 1369.73,
+      "p99_ms": 2053.78,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "1000028.00",
+        "72.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "withdrawal",
+      "concurrency": 50,
+      "completed": 100,
+      "successes": 100,
+      "errors": 0,
+      "elapsed_seconds": 1.663,
+      "throughput_requests_per_second": 60.13,
+      "p50_ms": 575.83,
+      "p95_ms": 1037.29,
+      "p99_ms": 1502.69,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999928.00",
+        "72.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    },
+    {
+      "scenario": "transfer",
+      "concurrency": 50,
+      "completed": 100,
+      "successes": 100,
+      "errors": 0,
+      "elapsed_seconds": 2.371,
+      "throughput_requests_per_second": 42.18,
+      "p50_ms": 1007.59,
+      "p95_ms": 1225.71,
+      "p99_ms": 1280.01,
+      "error_status_counts": {},
+      "balances_after_scenario": [
+        "999828.00",
+        "172.00"
+      ],
+      "completed_http_statuses": [
+        200
+      ]
+    }
+  ],
+  "synthetic_data_cleanup": "completed"
+}

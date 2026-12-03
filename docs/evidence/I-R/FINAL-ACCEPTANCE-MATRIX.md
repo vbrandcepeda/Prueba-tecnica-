@@ -20,26 +20,39 @@
 | Actualizar saldo y disponible | Sí | Caso de uso y SQL NUMERIC | Listado | JUnit | PASS |
 | Movimientos débito/crédito | Sí | V4 y API | Historial | JUnit, Playwright | PASS |
 | Extracto por cuenta | Obligación de estados de cuenta | `GET /api/v1/transactions/accounts/{id}/statement` | Estado de cuenta | JUnit | PASS |
-| No crear ni eliminar historial financiero | Inmutabilidad financiera | Sin endpoints DML de movimientos | Sin edición histórica | Diseño | PASS |
+| CRUD de transacciones | Sí; el PDF original pide CRUD de clientes, productos y transacciones | Crear: consignación/retiro/transferencia; lectura: lista, movimientos y estados de cuenta; sin lectura por ID, actualización convencional ni eliminación | `TransactionController`; pruebas de servicio/API | Verificación de endpoints | FAIL: cumplimiento literal incompleto |
+| Historial inmutable y reversión auditable | Control adicional de integridad | `POST /{operationId}/reverse` crea una compensación; no elimina ni modifica la operación original | JUnit y PostgreSQL Testcontainers | Verificación de compensación | PASS como control contable; no sustituye el CRUD faltante |
 | Idempotencia | Endurecimiento adicional | Advisory lock, huella, 409 | Clave estable | JUnit PostgreSQL | PASS |
 | Concurrencia administrativa | Endurecimiento adicional | Pessimistic locking | Acciones | JUnit PostgreSQL | PARTIAL |
-| Rendimiento | No confirmado | Sin carga | Sin paginación masiva | Pendiente | NOT_VERIFIED |
-| Seguridad integral | No confirmado | Revisión limitada | Sin autenticación productiva | Pendiente | PARTIAL |
+| Paginación de clientes | Endurecimiento adicional | `GET /customers/search`; filtrado y paginación en memoria | JUnit/MockMvc | Pruebas API | PASS funcional; no es paginación de base de datos |
+| Paginación de cuentas y transacciones | No aparece en el PDF original | Los listados API no aceptan página/tamaño | Verificación de controladores | Inspección de rutas | NOT_IMPLEMENTED |
+| Rendimiento | Compromiso interno | Benchmark financiero concurrente | Clientes, cuentas, transacciones, extractos y operaciones; 1/10/25/50 usuarios | `../I-FINAL/financial-benchmark.json` | PASS local; no acredita producción |
+| Cobertura interna 85/80 | Compromiso interno | Crítica 97.63% líneas (453/464) / 92.25% ramas (131/142); global 93.83% / 86.11% | No aplica | JaCoCo `verify` | PASS |
+| Seguridad integral | No confirmado | npm: 0 CVE reportados previamente; Maven: `commons-compress` 1.26.0 en test scope | Puertos loopback; sin autenticación productiva | Auditorías y Compose | PARTIAL; OSV reportó hallazgos en imágenes, sin detalle CVE/paquete y con subtotales inconsistentes |
+| Correspondencia runtime-SHA | Sí para release final | Imágenes sin etiqueta de commit Git | Compose local | Inspección Docker / Git | NOT_VERIFIED |
 | Reproducibilidad | Sí | Docker Compose y wrapper | Docker Compose/Nginx | Local y CI | PASS |
-| JUnit | Sí | 30 backend | Vitest/RTL | Reportes | PASS |
-| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI | PASS |
+| JUnit | Sí | 50 backend | Vitest/RTL | Reportes | PASS |
+| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI | PASS en baseline; candidato pendiente de CI |
 | Frontend | Sí | API REST | React/TypeScript | Playwright | PASS |
 
 ## Decisión
 
-GATE-05-R2 cubre los defectos críticos y la mayoría de los requisitos obligatorios. Persisten rendimiento, carga de 50 usuarios, autenticación productiva y paginación masiva como mejoras no acreditadas; no se declaran como GO de producción.
+La reversión queda acreditada como compensación contable y no como actualización/eliminación convencional. El requisito literal de CRUD de transacciones sigue incompleto; requiere decisión de alcance antes de declarar aceptación. El benchmark financiero local pasó con invariantes y 0 errores, pero la aceptación humana sigue pendiente. El análisis OSV reportó hallazgos críticos/altos en las imágenes, sin datos suficientes para validarlos o remediarlos. No se declara GO de producción.
 
 ## Evidencia final automatizada
 
-- Backend: 33 pruebas Maven aprobadas.
-- Frontend: 4 pruebas Vitest aprobadas.
-- Playwright: 2 pruebas aprobadas, incluido el circuito financiero real.
-- Total acreditado: 39 pruebas.
+- Backend: 50 pruebas aprobadas por `mvnw verify`.
+- Cobertura global JaCoCo: 93.83% líneas (730/778), 86.11% ramas (155/180).
+- Cobertura crítica (dominio/aplicación): 97.63% líneas (453/464), 92.25% ramas (131/142).
+- Servicios: 98.46% líneas / 95.35% ramas; controladores: 98.25% / 90.00%.
+- Frontend: 4 pruebas Vitest aprobadas; lint y build aprobados.
+- Playwright: el informe previo registra 2/2 aprobadas; el intento actual se bloqueó antes de abrir la aplicación (`ERR_EMPTY_RESPONSE`). No se generaron nuevos datos E2E; los clientes `Residual*` preexistentes se conservaron.
+- Total confirmado en esta recuperación: 54 (50 JUnit + 4 Vitest); el E2E 2/2 es evidencia previa y el intento actual quedó bloqueado antes de navegar.
+- Benchmark financiero: 1,204 solicitudes, 0 errores HTTP; 172 depósitos, 172 retiros y 172 transferencias exitosas acumuladas en los cuatro niveles.
 - Extracto por cuenta: implementado y probado.
 - Concurrencia idempotente y cancelación concurrente: probadas con PostgreSQL.
 - Rollback intermedio: probado mediante fallo SQL controlado.
+- Docker Compose sigue activo; PostgreSQL/backend saludables y el browser compartido muestra el frontend. El Playwright local no pudo conectar al puerto publicado.
+- Escaneo alternativo OSV: backend 12 hallazgos, frontend 159, PostgreSQL 88; incluye críticos/altos, pero faltan CVE y paquetes afectados y los subtotales no cuadran. Gate de imágenes bloqueado.
+- CI del candidato: pendiente de publicar la rama; CI verde de PR #12 solo corresponde al baseline.
+- Aceptación humana: pendiente; no publicar `v1.0.0` sin aprobación expresa.

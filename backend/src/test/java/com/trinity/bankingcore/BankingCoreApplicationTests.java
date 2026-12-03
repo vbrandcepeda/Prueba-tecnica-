@@ -194,6 +194,27 @@ class BankingCoreApplicationTests {
     }
 
     @Test
+    void customerSearchFiltersAndClampsPageParameters() throws Exception {
+        createCustomer("813");
+        createCustomer("814");
+
+        mockMvc.perform(get("/api/v1/customers/search").param("query", "ana").param("page", "0").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.content.length()").value(1));
+        mockMvc.perform(get("/api/v1/customers/search").param("query", "ANA").param("page", "-1").param("size", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1));
+        mockMvc.perform(get("/api/v1/customers/search").param("query", "missing").param("page", "5").param("size", "500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100))
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    @Test
     void databaseEnforcesUniqueIdentificationAndOpenApiListsCustomerEndpoints() throws Exception {
         jdbcTemplate.update(
                 """
@@ -529,6 +550,44 @@ class BankingCoreApplicationTests {
                 .andExpect(jsonPath("$.openingBalance").value("0.00"))
                 .andExpect(jsonPath("$.closingBalance").value("125.25"))
                 .andExpect(jsonPath("$.movements.length()").value(1));
+    }
+
+    @Test
+    void transactionReadApiListsOperationsMovementsAndSupportsStatementPeriodBounds() throws Exception {
+        UUID customerId = createCustomer("815");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"),
+                        accountId, null, "50.00", "read-api-deposit"))
+                .andExpect(status().isOk());
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/withdrawals"),
+                        accountId, null, "20.00", "read-api-withdrawal"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/transactions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(get("/api/v1/transactions/accounts/{accountId}/movements", accountId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(get("/api/v1/transactions/accounts/{accountId}/statement", accountId)
+                        .param("from", "2020-01-01T00:00:00")
+                        .param("to", "2030-01-01T00:00:00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openingBalance").value("0.00"))
+                .andExpect(jsonPath("$.closingBalance").value("30.00"))
+                .andExpect(jsonPath("$.movements.length()").value(2));
+        mockMvc.perform(get("/api/v1/transactions/accounts/{accountId}/statement", accountId)
+                        .param("from", "2020-01-01T00:00:00"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/transactions/accounts/{accountId}/statement", accountId)
+                        .param("to", "2030-01-01T00:00:00"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/transactions/accounts/{accountId}/statement", accountId)
+                        .param("from", "2030-01-01T00:00:00")
+                        .param("to", "2020-01-01T00:00:00"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
