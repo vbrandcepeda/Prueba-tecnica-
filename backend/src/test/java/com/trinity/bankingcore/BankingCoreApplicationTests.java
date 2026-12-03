@@ -55,10 +55,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class BankingCoreApplicationTests {
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.6-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.16-alpine")
             .withDatabaseName("banking_core")
-            .withUsername("banking_app")
-            .withPassword("banking_local_only");
+            .withUsername("trinity_admin")
+            .withPassword("trinity_admin_local_only")
+            .withInitScript("create-banking-app-role.sql");
 
     @LocalServerPort
     private int port;
@@ -78,8 +79,8 @@ class BankingCoreApplicationTests {
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.username", () -> "banking_runtime");
+        registry.add("spring.datasource.password", () -> "banking_local_only");
     }
 
     @BeforeEach
@@ -93,6 +94,25 @@ class BankingCoreApplicationTests {
     @Test
     void contextLoads() {
         assertTrue(port > 0);
+    }
+
+    @Test
+    void applicationDatabaseRoleHasNoClusterOrDatabaseOwnerPrivileges() {
+        Boolean elevated = jdbcTemplate.queryForObject(
+                "select r.rolsuper or r.rolcreatedb or r.rolcreaterole or r.rolreplication "
+                        + "or d.datdba = r.oid "
+                        + "from pg_roles r join pg_database d on d.datname = current_database() "
+                        + "where r.rolname = current_user",
+                Boolean.class);
+
+        assertEquals(Boolean.FALSE, elevated);
+
+        Boolean hasRoleMembership = jdbcTemplate.queryForObject(
+                "select exists (select 1 from pg_auth_members "
+                        + "where member = (select oid from pg_roles where rolname = current_user))",
+                Boolean.class);
+
+        assertEquals(Boolean.FALSE, hasRoleMembership);
     }
 
     @Test
@@ -568,6 +588,16 @@ class BankingCoreApplicationTests {
         mockMvc.perform(get("/api/v1/transactions"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
+        UUID depositId = jdbcTemplate.queryForObject(
+                "select id from banking.financial_operations where idempotency_key = 'read-api-deposit'",
+                UUID.class);
+        mockMvc.perform(get("/api/v1/transactions/{operationId}", depositId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(depositId.toString()))
+                .andExpect(jsonPath("$.movements.length()").value(1));
+        mockMvc.perform(get("/api/v1/transactions/{operationId}", UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("transaction_not_found"));
         mockMvc.perform(get("/api/v1/transactions/accounts/{accountId}/movements", accountId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
@@ -605,17 +635,32 @@ class BankingCoreApplicationTests {
         mockMvc.perform(post("/api/v1/transactions/{operationId}/reverse", operationId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"idempotencyKey":"reversal-12525"}
+                                {"idempotencyKey":"reversal-12525","reason":"Customer requested reversal"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.type").value("WITHDRAWAL"));
+                .andExpect(jsonPath("$.type").value("WITHDRAWAL"))
+                .andExpect(jsonPath("$.correctionOfOperationId").value(operationId.toString()))
+                .andExpect(jsonPath("$.correctionReason").value("Customer requested reversal"));
 
         mockMvc.perform(post("/api/v1/transactions/{operationId}/reverse", operationId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"idempotencyKey":"reversal-duplicate"}
+                                {"idempotencyKey":"reversal-12525","reason":"Customer requested reversal"}
                                 """))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/transactions/{operationId}/reverse", operationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"idempotencyKey":"reversal-duplicate","reason":"Second reversal"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("transaction_state_conflict"));
+
+        mockMvc.perform(get("/api/v1/transactions/{operationId}", operationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value("125.25"))
+                .andExpect(jsonPath("$.movements.length()").value(1));
 
         BigDecimal balance = jdbcTemplate.queryForObject(
                 "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
@@ -623,6 +668,125 @@ class BankingCoreApplicationTests {
                 "select count(*) from banking.financial_operations", Integer.class);
         assertEquals(0, new BigDecimal("0.00").compareTo(balance));
         assertEquals(2, operations);
+    }
+
+    @Test
+    void correctionLinksCompensationAndReplacementAndRetriesWithoutChangingOriginal() throws Exception {
+        UUID customerId = createCustomer("811");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"),
+                        accountId, null, "125.25", "original-for-correction"))
+                .andExpect(status().isOk());
+        UUID originalId = jdbcTemplate.queryForObject(
+                "select id from banking.financial_operations where idempotency_key = 'original-for-correction'",
+                UUID.class);
+        var correction = correctionRequest(
+                originalId, accountId, null, "150.00", "correction-12525", "Corrected amount");
+
+        MvcResult first = mockMvc.perform(correction)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.originalOperationId").value(originalId.toString()))
+                .andExpect(jsonPath("$.reason").value("Corrected amount"))
+                .andExpect(jsonPath("$.compensation.type").value("WITHDRAWAL"))
+                .andExpect(jsonPath("$.compensation.correctionOfOperationId").value(originalId.toString()))
+                .andExpect(jsonPath("$.replacement.type").value("DEPOSIT"))
+                .andExpect(jsonPath("$.replacement.replacementForOperationId").value(originalId.toString()))
+                .andExpect(jsonPath("$.replacement.amount").value("150.00"))
+                .andReturn();
+        String compensationId = first.getResponse().getContentAsString()
+                .replaceAll(".*\\\"compensation\\\":\\{\\\"id\\\":\\\"([^\\\"]+).*", "$1");
+        mockMvc.perform(correctionRequest(
+                        originalId, accountId, null, "150.00", "correction-12525", "Corrected amount"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.compensation.id").value(compensationId));
+
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        BigDecimal originalAmount = jdbcTemplate.queryForObject(
+                "select amount from banking.financial_operations where id = ?", BigDecimal.class, originalId);
+        Integer operationCount = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations", Integer.class);
+        Integer movementCount = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_movements", Integer.class);
+        assertEquals(0, new BigDecimal("150.00").compareTo(balance));
+        assertEquals(0, new BigDecimal("125.25").compareTo(originalAmount));
+        assertEquals(3, operationCount);
+        assertEquals(3, movementCount);
+    }
+
+    @Test
+    void correctionRejectsInsufficientCompensationFundsWithoutPartialWrites() throws Exception {
+        UUID customerId = createCustomer("812");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"),
+                        accountId, null, "100.00", "spent-correction-deposit"))
+                .andExpect(status().isOk());
+        UUID originalId = jdbcTemplate.queryForObject(
+                "select id from banking.financial_operations where idempotency_key = 'spent-correction-deposit'",
+                UUID.class);
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/withdrawals"),
+                        accountId, null, "100.00", "spent-correction-withdrawal"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(correctionRequest(
+                        originalId, accountId, null, "90.00", "correction-insufficient", "Correct amount"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("account_state_conflict"));
+
+        BigDecimal balance = jdbcTemplate.queryForObject(
+                "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
+        Integer operations = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations", Integer.class);
+        Integer corrections = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations where correction_of_operation_id is not null",
+                Integer.class);
+        assertEquals(0, BigDecimal.ZERO.compareTo(balance));
+        assertEquals(2, operations);
+        assertEquals(0, corrections);
+    }
+
+    @Test
+    void simultaneousCorrectionsCannotCompensateTheSameOperationTwice() throws Exception {
+        UUID customerId = createCustomer("813");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        mockMvc.perform(transactionRequest(
+                        post("/api/v1/transactions/deposits"),
+                        accountId, null, "100.00", "concurrent-correction-deposit"))
+                .andExpect(status().isOk());
+        UUID originalId = jdbcTemplate.queryForObject(
+                "select id from banking.financial_operations where idempotency_key = 'concurrent-correction-deposit'",
+                UUID.class);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Future<Integer> first = executor.submit(() -> {
+            start.await();
+            return mockMvc.perform(correctionRequest(
+                            originalId, accountId, null, "90.00", "concurrent-correction-a", "Correct amount"))
+                    .andReturn().getResponse().getStatus();
+        });
+        Future<Integer> second = executor.submit(() -> {
+            start.await();
+            return mockMvc.perform(correctionRequest(
+                            originalId, accountId, null, "80.00", "concurrent-correction-b", "Correct amount"))
+                    .andReturn().getResponse().getStatus();
+        });
+        start.countDown();
+        List<Integer> statuses = List.of(first.get(), second.get());
+        executor.shutdown();
+
+        assertEquals(1, statuses.stream().filter(statusCode -> statusCode == 200).count());
+        assertEquals(1, statuses.stream().filter(statusCode -> statusCode == 409).count());
+        Integer operationCount = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations", Integer.class);
+        Integer compensationCount = jdbcTemplate.queryForObject(
+                "select count(*) from banking.financial_operations where correction_of_operation_id = ?",
+                Integer.class, originalId);
+        assertEquals(3, operationCount);
+        assertEquals(1, compensationCount);
     }
 
     @Test
@@ -727,6 +891,27 @@ class BankingCoreApplicationTests {
                           "idempotencyKey": "%s"
                         }
                         """.formatted(accountId, destinationAccountId, amount, idempotencyKey));
+    }
+
+    private MockHttpServletRequestBuilder correctionRequest(
+            UUID operationId,
+            UUID sourceAccountId,
+            UUID destinationAccountId,
+            String amount,
+            String idempotencyKey,
+            String reason) {
+        String destination = destinationAccountId == null ? "null" : "\"" + destinationAccountId + "\"";
+        return post("/api/v1/transactions/{operationId}/corrections", operationId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "sourceAccountId": "%s",
+                          "destinationAccountId": %s,
+                          "amount": %s,
+                          "reason": "%s",
+                          "idempotencyKey": "%s"
+                        }
+                        """.formatted(sourceAccountId, destination, amount, reason, idempotencyKey));
     }
 
     private MockHttpServletRequestBuilder customerRequest(

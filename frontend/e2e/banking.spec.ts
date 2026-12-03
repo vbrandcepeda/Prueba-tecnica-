@@ -61,8 +61,39 @@ test('executes the complete financial acceptance circuit', async ({ page }) => {
   const depositResponse = page.waitForResponse(response =>
     response.url().includes('/api/v1/transactions/deposits') && response.request().method() === 'POST')
   await deposit.getByRole('button', { name: 'Confirmar' }).click()
-  expect((await depositResponse).status()).toBe(200)
+  const depositResult = await depositResponse
+  expect(depositResult.status()).toBe(200)
+  const depositOperation = await depositResult.json() as { id: string }
   await expect(page.getByText('Operación confirmada.')).toBeVisible()
+
+  await page.getByRole('button', { name: `Consultar ${depositOperation.id}` }).click()
+  await expect(page.getByRole('heading', { name: 'Detalle de operación' })).toBeVisible()
+  await expect(page.getByText(depositOperation.id)).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar detalle' }).click()
+  await page.getByRole('button', { name: `Corregir ${depositOperation.id}` }).click()
+  const correctionForm = page.getByRole('form', { name: 'Corrección financiera' })
+  await correctionForm.getByLabel('Monto corregido').fill('1100000')
+  await correctionForm.getByLabel('Motivo').fill('Corrección del monto de la consignación')
+  const correctionResponse = page.waitForResponse(response =>
+    response.url().endsWith(`/api/v1/transactions/${depositOperation.id}/corrections`)
+    && response.request().method() === 'POST')
+  await correctionForm.getByRole('button', { name: 'Confirmar corrección' }).click()
+  const correctionResult = await correctionResponse
+  expect(correctionResult.status()).toBe(200)
+  const correction = await correctionResult.json() as {
+    originalOperationId: string
+    compensation: { id: string; correctionOfOperationId: string }
+    replacement: { id: string; amount: string; replacementForOperationId: string }
+  }
+  expect(correction.originalOperationId).toBe(depositOperation.id)
+  expect(correction.compensation.correctionOfOperationId).toBe(depositOperation.id)
+  expect(correction.replacement.replacementForOperationId).toBe(depositOperation.id)
+  expect(correction.replacement.amount).toBe('1100000.00')
+  await expect(page.getByText('Corrección registrada mediante compensación y sustitución.')).toBeVisible()
+  await page.getByRole('button', { name: `Consultar ${correction.replacement.id}` }).click()
+  await expect(page.getByText(`Sustituye a: ${depositOperation.id}`)).toBeVisible()
+  await expect(page.getByText('Corrección del monto de la consignación')).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar detalle' }).click()
 
   const transfer = page.locator('section').filter({ hasText: 'Transferencia' }).first()
   await transfer.getByLabel('Origen').selectOption({ label: savings?.number })
@@ -87,7 +118,35 @@ test('executes the complete financial acceptance circuit', async ({ page }) => {
   expect(accountsResponse.ok()).toBeTruthy()
   const accounts = await accountsResponse.json() as Array<{ number: string; balance: string }>
   const finalSavings = accounts.find(account => account.number === savings?.number)
-  const finalChecking = accounts.find(account => account.number === checking?.number)
-  expect(finalSavings?.balance).toBe('700000.00')
-  expect(finalChecking?.balance).toBe('200000.00')
+  expect(finalSavings?.balance).toBe('800000.00')
+
+  const additionalDeposit = page.locator('section').filter({ hasText: 'Consignación' }).first()
+  await additionalDeposit.getByLabel('Cuenta').selectOption({ label: savings?.number })
+  await additionalDeposit.getByLabel('Monto').fill('50000')
+  const additionalDepositResponse = page.waitForResponse(response =>
+    response.url().includes('/api/v1/transactions/deposits') && response.request().method() === 'POST')
+  await additionalDeposit.getByRole('button', { name: 'Confirmar' }).click()
+  const additionalDepositResult = await additionalDepositResponse
+  expect(additionalDepositResult.status()).toBe(200)
+  const additionalOperation = await additionalDepositResult.json() as { id: string }
+  await expect(page.getByText('Operación confirmada.')).toBeVisible()
+
+  await page.getByRole('button', { name: `Reversar ${additionalOperation.id}` }).click()
+  const reversalForm = page.getByRole('form', { name: 'Reversión auditable' })
+  await reversalForm.getByLabel('Motivo').fill('Reversión de prueba E2E')
+  const reversalResponse = page.waitForResponse(response =>
+    response.url().endsWith(`/api/v1/transactions/${additionalOperation.id}/reverse`)
+    && response.request().method() === 'POST')
+  await reversalForm.getByRole('button', { name: 'Registrar reversión' }).click()
+  const reversalResult = await reversalResponse
+  expect(reversalResult.status()).toBe(200)
+  const reversal = await reversalResult.json() as { correctionOfOperationId: string; correctionReason: string }
+  expect(reversal.correctionOfOperationId).toBe(additionalOperation.id)
+  expect(reversal.correctionReason).toBe('Reversión de prueba E2E')
+  await expect(page.getByText('Compensación registrada; la operación original se conservó.')).toBeVisible()
+
+  const finalAccountsResponse = await page.request.get('/api/v1/accounts')
+  const finalAccounts = await finalAccountsResponse.json() as Array<{ number: string; balance: string }>
+  expect(finalAccounts.find(account => account.number === savings?.number)?.balance).toBe('800000.00')
+  expect(finalAccounts.find(account => account.number === checking?.number)?.balance).toBe('200000.00')
 })

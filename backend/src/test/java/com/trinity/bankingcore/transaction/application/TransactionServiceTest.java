@@ -12,6 +12,7 @@ import com.trinity.bankingcore.account.domain.AccountStateException;
 import com.trinity.bankingcore.account.domain.AccountStatus;
 import com.trinity.bankingcore.account.domain.AccountType;
 import com.trinity.bankingcore.transaction.application.port.in.TransactionCommand;
+import com.trinity.bankingcore.transaction.application.port.in.CorrectTransactionCommand;
 import com.trinity.bankingcore.transaction.application.port.out.TransactionRepository;
 import com.trinity.bankingcore.transaction.domain.AccountStatement;
 import com.trinity.bankingcore.transaction.domain.FinancialMovement;
@@ -20,6 +21,8 @@ import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
 import com.trinity.bankingcore.transaction.domain.MovementType;
 import com.trinity.bankingcore.transaction.domain.OperationType;
 import com.trinity.bankingcore.transaction.domain.TransactionValidationException;
+import com.trinity.bankingcore.transaction.domain.TransactionCorrection;
+import com.trinity.bankingcore.transaction.domain.TransactionStateException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -128,8 +131,11 @@ class TransactionServiceTest {
         FinancialOperation operation = service.deposit(command(account, null, "10.00", null));
 
         assertEquals(List.of(operation), service.list());
+        assertEquals(operation, service.get(operation.id()));
         assertEquals(1, service.movementsByAccount(account.getId()).size());
         assertThrows(AccountNotFoundException.class, () -> service.movementsByAccount(UUID.randomUUID()));
+        assertThrows(com.trinity.bankingcore.transaction.domain.TransactionNotFoundException.class,
+                () -> service.get(UUID.randomUUID()));
     }
 
     @Test
@@ -168,20 +174,24 @@ class TransactionServiceTest {
         transactions.operations.put(withdrawal.id(), withdrawal);
         transactions.operations.put(transfer.id(), transfer);
 
-        FinancialOperation depositCorrection = service.reverse(deposit.id(), "reverse-deposit");
-        FinancialOperation withdrawalCorrection = service.reverse(withdrawal.id(), "reverse-withdrawal");
-        FinancialOperation transferCorrection = service.reverse(transfer.id(), "reverse-transfer");
+        FinancialOperation depositCorrection = service.reverse(deposit.id(), "reverse-deposit", "customer request");
+        FinancialOperation retry = service.reverse(deposit.id(), "reverse-deposit", "customer request");
+        FinancialOperation withdrawalCorrection = service.reverse(
+                withdrawal.id(), "reverse-withdrawal", "customer request");
+        FinancialOperation transferCorrection = service.reverse(transfer.id(), "reverse-transfer", "customer request");
 
         assertEquals(OperationType.WITHDRAWAL, depositCorrection.type());
         assertEquals(OperationType.DEPOSIT, withdrawalCorrection.type());
         assertEquals(OperationType.TRANSFER, transferCorrection.type());
+        assertEquals(depositCorrection.id(), retry.id());
         assertEquals(deposit.id(), depositCorrection.correctionOfOperationId());
+        assertEquals("customer request", depositCorrection.correctionReason());
         assertEquals(new BigDecimal("20.00"), depositAccount.getBalance());
         assertEquals(new BigDecimal("10.00"), withdrawalAccount.getBalance());
         assertEquals(new BigDecimal("10.00"), transferSource.getBalance());
         assertEquals(new BigDecimal("4.00"), transferDestination.getBalance());
-        assertThrows(TransactionValidationException.class,
-                () -> service.reverse(deposit.id(), "reverse-deposit-again"));
+        assertThrows(TransactionStateException.class,
+                () -> service.reverse(deposit.id(), "reverse-deposit-again", "duplicate"));
     }
 
     @Test
@@ -190,10 +200,69 @@ class TransactionServiceTest {
         FinancialOperation deposit = original(OperationType.DEPOSIT, account, null, "10.00");
         transactions.operations.put(deposit.id(), deposit);
 
-        assertThrows(TransactionValidationException.class, () -> service.reverse(deposit.id(), " "));
-        assertThrows(TransactionValidationException.class,
-                () -> service.reverse(UUID.randomUUID(), "missing-operation"));
-        assertThrows(AccountStateException.class, () -> service.reverse(deposit.id(), "cannot-reverse"));
+        assertThrows(TransactionValidationException.class, () -> service.reverse(deposit.id(), " ", "reason"));
+        assertThrows(com.trinity.bankingcore.transaction.domain.TransactionNotFoundException.class,
+                () -> service.reverse(UUID.randomUUID(), "missing-operation", "reason"));
+        assertThrows(AccountStateException.class, () -> service.reverse(deposit.id(), "cannot-reverse", "reason"));
+    }
+
+    @Test
+    void correctionCompensatesAndReplacesAtomicallyAndRetriesIdempotently() {
+        Account account = account(AccountType.SAVINGS, "5300000015", "30.00");
+        FinancialOperation original = original(OperationType.DEPOSIT, account, null, "10.00");
+        transactions.operations.put(original.id(), original);
+        CorrectTransactionCommand command = new CorrectTransactionCommand(
+                account.getId(), null, new BigDecimal("12.00"), "Correct amount", "correction-1");
+
+        TransactionCorrection correction = service.correct(original.id(), command);
+        TransactionCorrection retry = service.correct(original.id(), command);
+
+        assertEquals(correction.compensation().id(), retry.compensation().id());
+        assertEquals(correction.replacement().id(), retry.replacement().id());
+        assertEquals(OperationType.WITHDRAWAL, correction.compensation().type());
+        assertEquals(original.id(), correction.compensation().correctionOfOperationId());
+        assertEquals("Correct amount", correction.compensation().correctionReason());
+        assertEquals(OperationType.DEPOSIT, correction.replacement().type());
+        assertEquals(original.id(), correction.replacement().replacementForOperationId());
+        assertEquals("Correct amount", correction.replacement().correctionReason());
+        assertEquals(new BigDecimal("32.00"), account.getBalance());
+        assertEquals(3, transactions.operations.size());
+        assertThrows(IdempotencyConflictException.class, () -> service.correct(original.id(),
+                new CorrectTransactionCommand(
+                        account.getId(), null, new BigDecimal("13.00"), "Correct amount", "correction-1")));
+        assertThrows(TransactionStateException.class, () -> service.reverse(original.id(), "another-key", "second"));
+    }
+
+    @Test
+    void correctionCanReplaceTransferAccountsAndRejectsInsufficientCompensationFunds() {
+        Account originalSource = account(AccountType.SAVINGS, "5300000016", "40.00");
+        Account originalDestination = account(AccountType.SAVINGS, "5300000017", "10.00");
+        Account replacementSource = account(AccountType.SAVINGS, "5300000018", "20.00");
+        Account replacementDestination = account(AccountType.SAVINGS, "5300000019", "0.00");
+        FinancialOperation original = original(
+                OperationType.TRANSFER, originalSource, originalDestination, "10.00");
+        transactions.operations.put(original.id(), original);
+
+        TransactionCorrection correction = service.correct(original.id(), new CorrectTransactionCommand(
+                replacementSource.getId(), replacementDestination.getId(), new BigDecimal("12.00"),
+                "Correct destination", "correction-transfer"));
+
+        assertEquals(new BigDecimal("50.00"), originalSource.getBalance());
+        assertEquals(new BigDecimal("0.00"), originalDestination.getBalance());
+        assertEquals(new BigDecimal("8.00"), replacementSource.getBalance());
+        assertEquals(new BigDecimal("12.00"), replacementDestination.getBalance());
+        assertEquals(original.id(), correction.replacement().replacementForOperationId());
+        assertEquals(2, correction.compensation().movements().size());
+        assertEquals(2, correction.replacement().movements().size());
+
+        Account depleted = account(AccountType.SAVINGS, "5300000020", "0.00");
+        FinancialOperation spentDeposit = original(OperationType.DEPOSIT, depleted, null, "10.00");
+        transactions.operations.put(spentDeposit.id(), spentDeposit);
+        assertThrows(AccountStateException.class, () -> service.correct(
+                spentDeposit.id(), new CorrectTransactionCommand(
+                        depleted.getId(), null, new BigDecimal("9.00"), "Already spent", "correction-spent")));
+        assertEquals(new BigDecimal("0.00"), depleted.getBalance());
+        assertEquals(4, transactions.operations.size());
     }
 
     @Test
@@ -293,13 +362,22 @@ class TransactionServiceTest {
         @Override public Optional<FinancialOperation> findById(UUID id) {
             return Optional.ofNullable(operations.get(id));
         }
+        @Override public Optional<FinancialOperation> findByIdForUpdate(UUID id) { return findById(id); }
         @Override public boolean existsCorrectionOf(UUID id) {
             return operations.values().stream().anyMatch(operation -> id.equals(operation.correctionOfOperationId()));
+        }
+        @Override public boolean existsReplacementFor(UUID id) {
+            return operations.values().stream().anyMatch(operation -> id.equals(operation.replacementForOperationId()));
         }
         @Override public void acquireIdempotencyLock(String key) { locks.add(key); }
         @Override public Optional<FinancialOperation> findByIdempotencyKey(String key) {
             return operations.values().stream()
                     .filter(operation -> key.equals(operation.idempotencyKey()))
+                    .findFirst();
+        }
+        @Override public Optional<FinancialOperation> findReplacementFor(UUID id) {
+            return operations.values().stream()
+                    .filter(operation -> id.equals(operation.replacementForOperationId()))
                     .findFirst();
         }
         @Override public FinancialOperation save(FinancialOperation operation, List<FinancialMovement> newMovements) {
@@ -313,6 +391,8 @@ class TransactionServiceTest {
                     operation.idempotencyKey(),
                     operation.idempotencyHash(),
                     operation.correctionOfOperationId(),
+                    operation.replacementForOperationId(),
+                    operation.correctionReason(),
                     operation.occurredAt(),
                     List.copyOf(newMovements));
             operations.put(saved.id(), saved);

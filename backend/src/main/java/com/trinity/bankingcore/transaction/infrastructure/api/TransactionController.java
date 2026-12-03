@@ -1,6 +1,7 @@
 package com.trinity.bankingcore.transaction.infrastructure.api;
 
 import com.trinity.bankingcore.transaction.application.port.in.ManageTransactionsUseCase;
+import com.trinity.bankingcore.transaction.application.port.in.CorrectTransactionCommand;
 import com.trinity.bankingcore.transaction.domain.AccountStatement;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,6 +54,12 @@ public class TransactionController {
         return transactions.list().stream().map(TransactionResponse::from).toList();
     }
 
+    @GetMapping("/{operationId}")
+    @Operation(summary = "Get a financial operation with its audit movements")
+    public TransactionResponse get(@PathVariable UUID operationId) {
+        return TransactionResponse.from(transactions.get(operationId));
+    }
+
     @GetMapping("/accounts/{accountId}/movements")
     @Operation(summary = "List movements for an account")
     public List<TransactionResponse.MovementResponse> movements(@PathVariable UUID accountId) {
@@ -82,12 +89,46 @@ public class TransactionController {
     @Operation(summary = "Create an auditable compensation for a confirmed operation")
     public ResponseEntity<TransactionResponse> reverse(
             @PathVariable UUID operationId,
-            @RequestBody ReverseRequest request) {
+            @Valid @RequestBody ReverseRequest request) {
         return ResponseEntity.ok(TransactionResponse.from(
-                transactions.reverse(operationId, request.idempotencyKey())));
+                transactions.reverse(operationId, request.idempotencyKey(), request.reason())));
+    }
+
+    @PostMapping("/{operationId}/corrections")
+    @Operation(summary = "Correct a financial operation using linked compensation and replacement")
+    public ResponseEntity<TransactionCorrectionResponse> correct(
+            @PathVariable UUID operationId,
+            @Valid @RequestBody CorrectTransactionRequest request) {
+        CorrectTransactionCommand command = new CorrectTransactionCommand(
+                request.sourceAccountId(),
+                request.destinationAccountId(),
+                request.amount(),
+                request.reason(),
+                request.idempotencyKey());
+        return ResponseEntity.ok(TransactionCorrectionResponse.from(
+                transactions.correct(operationId, command)));
     }
 
     public record ReverseRequest(
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Size(max = 100)
+            String idempotencyKey,
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Size(max = 500)
+            String reason) {
+    }
+
+    public record CorrectTransactionRequest(
+            @jakarta.validation.constraints.NotNull
+            UUID sourceAccountId,
+            UUID destinationAccountId,
+            @jakarta.validation.constraints.NotNull
+            @jakarta.validation.constraints.Positive
+            @JsonFormat(shape = JsonFormat.Shape.STRING)
+            java.math.BigDecimal amount,
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Size(max = 500)
+            String reason,
             @jakarta.validation.constraints.NotBlank
             @jakarta.validation.constraints.Size(max = 100)
             String idempotencyKey) {

@@ -31,6 +31,9 @@ export type Operation = {
   amount: string
   status: string
   occurredAt: string
+  correctionOfOperationId?: string
+  replacementForOperationId?: string
+  correctionReason?: string
   movements: Movement[]
 }
 
@@ -95,15 +98,27 @@ export const api = {
       request<Operation>('/v1/transactions/withdrawals', { method: 'POST', body: JSON.stringify(body) }),
     transfer: (body: { sourceAccountId: string; destinationAccountId: string; amount: string; idempotencyKey: string }) =>
       request<Operation>('/v1/transactions/transfers', { method: 'POST', body: JSON.stringify(body) }),
+    get: (id: string) => request<Operation>(`/v1/transactions/${id}`),
     list: () => request<Operation[]>('/v1/transactions'),
     movements: (accountId: string) =>
       request<Movement[]>(`/v1/transactions/accounts/${accountId}/movements`),
     statement: (accountId: string) =>
       request<AccountStatement>(`/v1/transactions/accounts/${accountId}/statement`),
-    reverse: (operationId: string, idempotencyKey: string) =>
+    reverse: (operationId: string, body: { idempotencyKey: string; reason: string }) =>
       request<Operation>(`/v1/transactions/${operationId}/reverse`, {
         method: 'POST',
-        body: JSON.stringify({ idempotencyKey }),
+        body: JSON.stringify(body),
       }),
+    correct: (operationId: string, body: {
+      sourceAccountId: string
+      destinationAccountId?: string
+      amount: string
+      idempotencyKey: string
+      reason: string
+    }) =>
+      request<{ originalOperationId: string; reason: string; compensation: Operation; replacement: Operation }>(
+        `/v1/transactions/${operationId}/corrections`,
+        { method: 'POST', body: JSON.stringify(body) },
+      ),
   },
 }

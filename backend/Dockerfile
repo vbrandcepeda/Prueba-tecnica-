@@ -5,9 +5,11 @@ WORKDIR /workspace
 COPY . .
 RUN chmod +x mvnw && ./mvnw clean package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine-3.24
 
-RUN apk add --no-cache wget \
+RUN apk update \
+    && apk upgrade --no-cache \
+    && apk add --no-cache wget \
     && addgroup -S banking \
     && adduser -S banking -G banking
 

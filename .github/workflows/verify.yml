@@ -36,6 +36,10 @@ jobs:
           npm run lint
           npm run test
           npm run build
+      - name: Generate ephemeral PostgreSQL credentials
+        run: |
+          echo "POSTGRES_ADMIN_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "BANKING_APP_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Build and start the integrated stack
         run: docker compose up --build --detach --wait
       - name: Verify operational endpoints

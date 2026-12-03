@@ -35,9 +35,12 @@ class TransactionPersistenceAdapter implements TransactionRepository {
 
     @Override
     public Optional<FinancialOperation> findById(UUID id) {
-        return operations.findById(id).map(entity ->
-                entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
-                        .map(FinancialMovementEntity::toDomain).toList()));
+        return operations.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<FinancialOperation> findByIdForUpdate(UUID id) {
+        return operations.findByIdForUpdate(id).map(this::toDomain);
     }
 
     @Override
@@ -46,11 +49,18 @@ class TransactionPersistenceAdapter implements TransactionRepository {
     }
 
     @Override
+    public boolean existsReplacementFor(UUID originalOperationId) {
+        return operations.existsByReplacementForOperationId(originalOperationId);
+    }
+
+    @Override
     public Optional<FinancialOperation> findByIdempotencyKey(String idempotencyKey) {
-        return operations.findByIdempotencyKey(idempotencyKey).map(entity ->
-                entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
-                        .map(FinancialMovementEntity::toDomain)
-                        .toList()));
+        return operations.findByIdempotencyKey(idempotencyKey).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<FinancialOperation> findReplacementFor(UUID originalOperationId) {
+        return operations.findByReplacementForOperationId(originalOperationId).map(this::toDomain);
     }
 
     @Override
@@ -71,6 +81,12 @@ class TransactionPersistenceAdapter implements TransactionRepository {
         return operations.findAllByOrderByOccurredAtDesc().stream()
                 .map(entity -> entity.toDomain(List.of()))
                 .toList();
+    }
+
+    private FinancialOperation toDomain(FinancialOperationEntity entity) {
+        return entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
+                .map(FinancialMovementEntity::toDomain)
+                .toList());
     }
 
     @Override

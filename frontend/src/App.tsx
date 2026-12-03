@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import { api } from './api'
 import type { Account, AccountStatement, Customer, Operation } from './api'
 import { formatMoney, parseMoney, sumMoney } from './money'
@@ -195,7 +195,15 @@ function App() {
         )}
 
         {loading ? <p className="loading">Cargando datos reales…</p> : section === 'dashboard' ? (
-          <Dashboard customers={customers} accounts={accounts} operations={operations} totalBalance={totalBalance} />
+          <Dashboard
+            customers={customers}
+            accounts={accounts}
+            operations={operations}
+            totalBalance={totalBalance}
+            refresh={refresh}
+            setMessage={setMessage}
+            setError={setError}
+          />
         ) : section === 'customers' ? (
           <Customers
             customers={customers}
@@ -215,15 +223,26 @@ function App() {
             setError={setError}
           />
         ) : (
-          <Transactions accounts={accounts} operations={operations} runTransaction={runTransaction} submitting={submitting} />
+          <Transactions
+            accounts={accounts}
+            operations={operations}
+            runTransaction={runTransaction}
+            submitting={submitting}
+            refresh={refresh}
+            setMessage={setMessage}
+            setError={setError}
+          />
         )}
       </main>
     </div>
   )
 }
 
-function Dashboard({ customers, accounts, operations, totalBalance }: {
+function Dashboard({ customers, accounts, operations, totalBalance, refresh, setMessage, setError }: {
   customers: Customer[]; accounts: Account[]; operations: Operation[]; totalBalance: bigint
+  refresh: () => Promise<void>;
+  setMessage: Dispatch<SetStateAction<string>>;
+  setError: Dispatch<SetStateAction<string>>;
 }) {
   return (
     <>
@@ -236,7 +255,13 @@ function Dashboard({ customers, accounts, operations, totalBalance }: {
       <section className="panel">
         <h2>Últimos movimientos</h2>
         {operations.length === 0 ? <p className="empty">Aún no existen operaciones.</p> :
-          <OperationsTable operations={operations.slice(0, 12)} />}
+          <OperationsTable
+            accounts={accounts}
+            operations={operations.slice(0, 12)}
+            refresh={refresh}
+            setMessage={setMessage}
+            setError={setError}
+          />}
       </section>
     </>
   )
@@ -363,10 +388,13 @@ function Accounts({ accounts, customers, createAccount, refresh, setMessage, set
   )
 }
 
-function Transactions({ accounts, operations, runTransaction, submitting }: {
+function Transactions({ accounts, operations, runTransaction, submitting, refresh, setMessage, setError }: {
   accounts: Account[]; operations: Operation[];
   runTransaction: (event: FormEvent<HTMLFormElement>, kind: 'deposit' | 'withdraw' | 'transfer') => Promise<void>;
   submitting: boolean;
+  refresh: () => Promise<void>;
+  setMessage: Dispatch<SetStateAction<string>>;
+  setError: Dispatch<SetStateAction<string>>;
 }) {
   return (
     <div className="grid">
@@ -386,31 +414,173 @@ function Transactions({ accounts, operations, runTransaction, submitting }: {
         </section>
       ))}
       <section className="panel wide"><h2>Historial</h2>
-        {operations.length === 0 ? <p className="empty">Aún no existen operaciones.</p> : <OperationsTable operations={operations} />}
+        {operations.length === 0
+          ? <p className="empty">Aún no existen operaciones.</p>
+          : <OperationsTable
+            accounts={accounts}
+            operations={operations}
+            refresh={refresh}
+            setMessage={setMessage}
+            setError={setError}
+          />}
       </section>
     </div>
   )
 }
 
-function OperationsTable({ operations }: { operations: Operation[] }) {
+function OperationsTable({ accounts, operations, refresh, setMessage, setError }: {
+  accounts: Account[]
+  operations: Operation[]
+  refresh: () => Promise<void>
+  setMessage: Dispatch<SetStateAction<string>>
+  setError: Dispatch<SetStateAction<string>>
+}) {
   const labels: Record<Operation['type'], string> = { DEPOSIT: 'Consignación', WITHDRAWAL: 'Retiro', TRANSFER: 'Transferencia' }
-  return <div className="table-wrap"><table><thead><tr><th>Operación</th><th>Cuenta origen</th><th>Cuenta destino</th><th>Monto</th><th>Estado</th><th>Acción</th></tr></thead>
-    <tbody>{operations.map(operation => <tr key={operation.id}>
-      <td>{labels[operation.type]}</td>
-      <td>{operation.sourceAccountId?.slice(0, 8) || '—'}</td>
-      <td>{operation.destinationAccountId?.slice(0, 8) || '—'}</td>
-      <td>{formatMoney(parseMoney(operation.amount))}</td>
-      <td><span className="status active">{operation.status}</span></td>
-      <td><button onClick={async () => {
-        if (!window.confirm('¿Crear una operación de compensación? El historial original se conservará.')) return
-        try {
-          await api.transactions.reverse(operation.id, `reverse-${crypto.randomUUID()}`)
-          window.alert('Compensación registrada.')
-        } catch (exception) {
-          window.alert(exception instanceof Error ? exception.message : 'No fue posible reversar')
-        }
-      }}>Reversar</button></td>
-    </tr>)}</tbody></table></div>
+  const [selected, setSelected] = useState<{ operation: Operation; action: 'details' | 'reverse' | 'correct' } | null>(null)
+  const [details, setDetails] = useState<Operation | null>(null)
+  const [reason, setReason] = useState('')
+  const [amount, setAmount] = useState('')
+  const [sourceAccountId, setSourceAccountId] = useState('')
+  const [destinationAccountId, setDestinationAccountId] = useState('')
+  const [idempotencyKey, setIdempotencyKey] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function openAction(operation: Operation, action: 'details' | 'reverse' | 'correct') {
+    setError('')
+    setMessage('')
+    setSelected({ operation, action })
+    setDetails(null)
+    setReason('')
+    setAmount(operation.amount)
+    setSourceAccountId(operation.sourceAccountId || '')
+    setDestinationAccountId(operation.destinationAccountId || '')
+    setIdempotencyKey(`${action}-${crypto.randomUUID()}`)
+    if (action === 'details') {
+      try {
+        setDetails(await api.transactions.get(operation.id))
+      } catch (exception) {
+        setError(exception instanceof Error ? exception.message : 'No fue posible consultar la operación')
+      }
+    }
+  }
+
+  async function submitAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selected || selected.action === 'details' || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      if (selected.action === 'reverse') {
+        await api.transactions.reverse(selected.operation.id, { idempotencyKey, reason })
+        setMessage('Compensación registrada; la operación original se conservó.')
+      } else {
+        await api.transactions.correct(selected.operation.id, {
+          sourceAccountId,
+          ...(selected.operation.type === 'TRANSFER' ? { destinationAccountId } : {}),
+          amount,
+          idempotencyKey,
+          reason,
+        })
+        setMessage('Corrección registrada mediante compensación y sustitución.')
+      }
+      await refresh()
+      setSelected(null)
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'No fue posible completar la operación')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <div className="table-wrap"><table><thead><tr><th>Operación</th><th>Cuenta origen</th><th>Cuenta destino</th><th>Monto</th><th>Estado</th><th>Acción</th></tr></thead>
+      <tbody>{operations.map(operation => {
+        const alreadyCorrected = operations.some(candidate =>
+          candidate.correctionOfOperationId === operation.id
+          || candidate.replacementForOperationId === operation.id)
+        const canChange = !operation.correctionOfOperationId && !alreadyCorrected
+        return <tr key={operation.id}>
+          <td>{labels[operation.type]}</td>
+          <td>{operation.sourceAccountId?.slice(0, 8) || '—'}</td>
+          <td>{operation.destinationAccountId?.slice(0, 8) || '—'}</td>
+          <td>{formatMoney(parseMoney(operation.amount))}</td>
+          <td><span className="status active">{operation.status}</span></td>
+          <td>
+            <button aria-label={`Consultar ${operation.id}`} onClick={() => void openAction(operation, 'details')}>Consultar</button>{' '}
+            <button aria-label={`Corregir ${operation.id}`} disabled={!canChange} onClick={() => void openAction(operation, 'correct')}>Corregir</button>{' '}
+            <button aria-label={`Reversar ${operation.id}`} disabled={!canChange} onClick={() => void openAction(operation, 'reverse')}>Reversar</button>
+          </td>
+        </tr>
+      })}</tbody></table></div>
+    {selected?.action === 'details' && (
+      <section className="panel" aria-label="Detalle de operación">
+        <h3>Detalle de operación</h3>
+        {!details ? <p className="loading">Consultando operación…</p> : <>
+          <p><strong>ID:</strong> {details.id}</p>
+          <p><strong>Tipo:</strong> {labels[details.type]}</p>
+          <p><strong>Motivo:</strong> {details.correctionReason || '—'}</p>
+          <p><strong>Compensa a:</strong> {details.correctionOfOperationId || '—'}</p>
+          <p><strong>Sustituye a:</strong> {details.replacementForOperationId || '—'}</p>
+          <h4>Movimientos</h4>
+          {details.movements.length === 0 ? <p className="empty">Sin movimientos asociados.</p> : (
+            <ul>{details.movements.map(movement => (
+              <li key={movement.id}>
+                {movement.type} {formatMoney(parseMoney(movement.amount))} — saldo {formatMoney(parseMoney(movement.balanceAfter))}
+              </li>
+            ))}</ul>
+          )}
+        </>}
+        <button onClick={() => setSelected(null)}>Cerrar detalle</button>
+      </section>
+    )}
+    {selected?.action === 'reverse' && (
+      <form
+        className="panel form"
+        aria-label="Reversión auditable"
+        onSubmit={event => void submitAction(event)}
+        onChange={() => setIdempotencyKey(`reverse-${crypto.randomUUID()}`)}
+      >
+        <h3>Reversión auditable</h3>
+        <p>Se registrará una compensación; el movimiento original no se modifica ni se elimina.</p>
+        <label>Motivo<input value={reason} maxLength={500} required onChange={event => setReason(event.target.value)} /></label>
+        <div>
+          <button className="primary" type="submit" disabled={busy}>{busy ? 'Procesando…' : 'Registrar reversión'}</button>{' '}
+          <button type="button" onClick={() => setSelected(null)}>Cancelar</button>
+        </div>
+      </form>
+    )}
+    {selected?.action === 'correct' && (
+      <form
+        className="panel form"
+        aria-label="Corrección financiera"
+        onSubmit={event => void submitAction(event)}
+        onChange={() => setIdempotencyKey(`correct-${crypto.randomUUID()}`)}
+      >
+        <h3>Corregir operación financiera</h3>
+        <p>La operación original se conserva y se vinculan la compensación y su sustitución.</p>
+        <label>Cuenta origen
+          <select required value={sourceAccountId} onChange={event => setSourceAccountId(event.target.value)}>
+            <option value="">Seleccione</option>
+            {accounts.map(account => <option key={account.id} value={account.id}>{account.number}</option>)}
+          </select>
+        </label>
+        {selected.operation.type === 'TRANSFER' && (
+          <label>Cuenta destino
+            <select required value={destinationAccountId} onChange={event => setDestinationAccountId(event.target.value)}>
+              <option value="">Seleccione</option>
+              {accounts.map(account => <option key={account.id} value={account.id}>{account.number}</option>)}
+            </select>
+          </label>
+        )}
+        <label>Monto corregido<input type="number" min="0.01" step="0.01" value={amount} required onChange={event => setAmount(event.target.value)} /></label>
+        <label>Motivo<input value={reason} maxLength={500} required onChange={event => setReason(event.target.value)} /></label>
+        <div>
+          <button className="primary" type="submit" disabled={busy}>{busy ? 'Procesando…' : 'Confirmar corrección'}</button>{' '}
+          <button type="button" onClick={() => setSelected(null)}>Cancelar</button>
+        </div>
+      </form>
+    )}
+  </>
 }
 
 export default App
