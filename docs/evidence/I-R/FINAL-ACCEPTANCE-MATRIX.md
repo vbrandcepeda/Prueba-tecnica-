@@ -33,7 +33,7 @@
 | Correspondencia runtime-SHA | Sí para release final | Imágenes locales reconstruidas y digests capturados; aún no vinculadas a SHA remoto mediante CI | Compose local | Inspección Docker / Git | NOT_VERIFIED |
 | Reproducibilidad | Sí | Docker Compose y wrapper | Docker Compose/Nginx | Local y CI | PASS |
 | JUnit | Sí | 56 pruebas backend | 4 pruebas Vitest/RTL | `mvnw clean verify`, `npm test` | PASS |
-| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI de PR #13 | PASS reportado en baseline previo; cambios locales aún requieren push y CI sobre SHA actual; PR permanece en borrador |
+| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI de PR #13 | SHA `083b4f7`: ambos workflows `verify` en PASS; PR permanece en borrador |
 | Frontend | Sí | API REST | React/TypeScript | Playwright | PASS |
 
 ## Diferencia entre CRUD convencional y CRUD financiero auditable
@@ -60,7 +60,7 @@ La corrección y reversión financieras se consideran implementadas como flujos 
 - Dependencias de aplicación: `npm audit` reportó 0 vulnerabilidades y OSV para las 155 dependencias Maven resueltas no encontró avisos; esos escaneos preceden al cambio de Dockerfiles, que no alteró manifiestos ni lockfiles.
 - Riesgo pendiente: los endpoints que modifican transacciones no requieren autenticación/autorización. La aplicación queda enlazada a loopback, pero esto no sustituye un control de acceso y bloquea un GO de producción.
 - Riesgo residual de privilegios: el rol runtime conserva `CREATE` en la base porque Flyway V1 ejecuta `CREATE SCHEMA`; sin ese permiso, PostgreSQL rechaza la migración aunque el esquema ya exista. El privilegio también permite crear esquemas adicionales.
-- CI del PR #13: los checks PASS reportados corresponden al SHA previo; los cambios actuales todavía no se han enviado ni validado en CI remoto. El PR sigue en borrador y no se ha integrado.
+- CI del PR #13: workflows `verify` 47026400229 y 47026407476 en PASS para el SHA `083b4f78a2198af6c78e4ec01958c1826814cf19`. El PR sigue en borrador y no se ha integrado.
 - Extracto por cuenta: implementado y probado.
 - Concurrencia idempotente y cancelación concurrente: probadas con PostgreSQL.
 - Rollback intermedio: probado mediante fallo SQL controlado.
