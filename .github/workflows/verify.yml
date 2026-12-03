@@ -17,6 +17,9 @@ jobs:
       - name: Parse PowerShell scripts with Windows PowerShell 5.1
         shell: powershell
         run: .\scripts\test-powershell-syntax.ps1
+      - name: Test local credential rotation without exposing values
+        shell: powershell
+        run: .\scripts\test-local-credentials.ps1
 
   verify:
     runs-on: ubuntu-latest

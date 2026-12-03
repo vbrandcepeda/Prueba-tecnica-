@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.trinity.bankingcore.account.application.port.in.AccountCommand;
-import com.trinity.bankingcore.account.application.port.in.ManageAccountsUseCase;
 import com.trinity.bankingcore.account.application.port.out.AccountNumberGenerator;
 import com.trinity.bankingcore.account.application.port.out.AccountRepository;
 import com.trinity.bankingcore.account.domain.Account;

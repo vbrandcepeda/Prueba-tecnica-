@@ -1,5 +1,11 @@
 # Informe final de excelencia
 
+> Actualización al 2026-12-03: este informe conserva el expediente histórico previo a PR #14. PR #14 se fusionó en `develop` en `0013b005e1f9b0d73aad45b880ce34fa47055ba2` y el CI posterior al merge (`47135417265`) pasó. `v0.9.0-rc.2` y `v0.9.0-rc.3` siguen preservados; I-07 aún tiene validaciones locales pendientes de PR/CI remoto. La decisión D-01 y la aceptación humana continúan pendientes, por lo que `main` y `v1.0.0` no están autorizados.
+
+## Alcance del expediente siguiente
+
+Las referencias a PR #13, RC1/RC2, conteos de datos y estado de candidato que aparecen abajo describen el corte histórico en que se produjo este informe; no son el estado actual. La matriz [FINAL-ACCEPTANCE-MATRIX.md](../I-R/FINAL-ACCEPTANCE-MATRIX.md) es la fuente vigente para la reconciliación I-07.
+
 ## Baseline y candidato
 
 - Baseline histórico: `0fa7fa895dd7bf6c18df65d40a54fbf3ffc83163`; PR #11 integrado.

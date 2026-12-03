@@ -9,6 +9,15 @@ docker compose up --build -d
 
 El script conserva valores existentes y solo genera credenciales ausentes en `.env`, que está ignorado por Git. Para recuperar las credenciales del operador, ejecuta `.\scripts\show-demo-credentials.ps1` en una terminal local y no compartas ni captures la salida.
 
+Para rotar exclusivamente la contraseña del operador, sin imprimirla ni cambiar las credenciales de PostgreSQL:
+
+```powershell
+.\scripts\generate-local-credentials.ps1 -RotateDemoOperatorPassword
+docker compose up -d --no-deps --force-recreate backend
+```
+
+La recreación del backend carga la nueva contraseña e invalida las sesiones activas. No reinicia Docker ni la base de datos y no elimina el volumen persistente. El flujo automatizado prueba la rotación con valores ficticios y confirma que la salida no contiene la contraseña.
+
 Verifica:
 
 ```powershell

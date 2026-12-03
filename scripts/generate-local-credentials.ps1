@@ -1,3 +1,8 @@
+[CmdletBinding()]
+param(
+    [switch]$RotateDemoOperatorPassword
+)
+
 $ErrorActionPreference = 'Stop'
 $envPath = Join-Path (Split-Path -Parent $PSScriptRoot) '.env'
 $values = [ordered]@{}
@@ -31,7 +36,8 @@ foreach ($key in $defaults.Keys) {
 
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 foreach ($key in @('POSTGRES_ADMIN_PASSWORD', 'BANKING_APP_PASSWORD', 'BANKING_MIGRATOR_PASSWORD', 'TRINITY_OPERATOR_PASSWORD')) {
-    if (-not $values.Contains($key) -or [string]::IsNullOrWhiteSpace($values[$key])) {
+    $rotateOperatorPassword = $key -eq 'TRINITY_OPERATOR_PASSWORD' -and $RotateDemoOperatorPassword
+    if ($rotateOperatorPassword -or -not $values.Contains($key) -or [string]::IsNullOrWhiteSpace($values[$key])) {
         $bytes = New-Object byte[] 32
         $rng.GetBytes($bytes)
         $values[$key] = ([BitConverter]::ToString($bytes)).Replace('-', '').ToLowerInvariant()
@@ -62,4 +68,7 @@ foreach ($key in $values.Keys) {
 $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
 [System.IO.File]::WriteAllLines($envPath, $result, $utf8NoBom)
 Write-Output 'Local credentials are configured in the ignored .env file.'
+if ($RotateDemoOperatorPassword) {
+    Write-Output 'The demo operator password was rotated. Restart only the backend to invalidate active sessions.'
+}
 Write-Output 'Run scripts/show-demo-credentials.ps1 locally when you need the operator login.'
