@@ -5,13 +5,15 @@ spring:
     timeout-per-shutdown-phase: 20s
   datasource:
     url: ${DB_URL:jdbc:postgresql://127.0.0.1:5433/banking_core}
-    username: ${DB_USERNAME:banking_app}
-    password: ${DB_PASSWORD:banking_local_only}
+    username: ${DB_USERNAME:banking_runtime}
+    password: ${DB_PASSWORD:}
   flyway:
     enabled: true
+    user: ${MIGRATION_DB_USER:${DB_USERNAME:banking_runtime}}
+    password: ${MIGRATION_DB_PASSWORD:${DB_PASSWORD:}}
     schemas: banking
     default-schema: banking
-    create-schemas: true
+    create-schemas: false
     locations: classpath:db/migration
   jpa:
     open-in-view: false
@@ -22,6 +24,19 @@ spring:
 
 server:
   shutdown: graceful
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:20m}
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+trinity:
+  security:
+    operator:
+      username: ${TRINITY_OPERATOR_USERNAME:}
+      password: ${TRINITY_OPERATOR_PASSWORD:}
 
 management:
   endpoints:
@@ -35,7 +50,7 @@ management:
 info:
   app:
     name: Trinity Banking Core
-    increment: TRINITY-I02
+    increment: TRINITY-I04
 
 springdoc:
   api-docs:

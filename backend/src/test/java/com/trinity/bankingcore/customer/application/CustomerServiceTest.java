@@ -50,7 +50,7 @@ class CustomerServiceTest {
 
     @Test
     void rejectsUpdatingToAnotherCustomersIdentification() {
-        Customer first = service.create(command("123", "Ana Maria"));
+        service.create(command("123", "Ana Maria"));
         Customer second = service.create(command("456", "Beatriz"));
 
         assertThrows(

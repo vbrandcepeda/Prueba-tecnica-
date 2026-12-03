@@ -9,9 +9,17 @@ public interface AccountRepository {
 
     Account save(Account account);
 
+    Account saveAdministrative(Account account);
+
+    Account saveBalances(Account account);
+
     Optional<Account> findById(UUID id);
 
+    Optional<Account> findByIdForUpdate(UUID id);
+
     List<Account> findByCustomerId(UUID customerId);
+
+    List<Account> findAll();
 
     boolean existsByNumber(String number);
 

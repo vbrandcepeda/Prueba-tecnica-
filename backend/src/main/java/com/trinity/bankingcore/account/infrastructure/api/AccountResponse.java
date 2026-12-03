@@ -6,6 +6,7 @@ import com.trinity.bankingcore.account.domain.AccountType;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 public record AccountResponse(
         UUID id,
@@ -13,7 +14,9 @@ public record AccountResponse(
         String number,
         AccountType type,
         AccountStatus status,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
         BigDecimal balance,
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
         BigDecimal availableBalance,
         boolean gmfExempt,
         LocalDateTime createdAt,

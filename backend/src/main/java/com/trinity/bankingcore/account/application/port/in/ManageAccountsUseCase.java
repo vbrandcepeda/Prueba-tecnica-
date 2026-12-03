@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ManageAccountsUseCase {
+    List<Account> list();
 
     Account create(AccountCommand command);
 

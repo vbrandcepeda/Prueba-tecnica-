@@ -4,6 +4,7 @@ import com.trinity.bankingcore.customer.application.port.in.ManageCustomersUseCa
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -23,6 +24,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 @RequestMapping("/api/v1/customers")
 @Tag(name = "Customers", description = "Customer registration and management")
+@SecurityRequirement(name = "operatorSession")
 public class CustomerController {
 
     private final ManageCustomersUseCase customers;
@@ -62,6 +64,29 @@ public class CustomerController {
     @ApiResponse(responseCode = "200", description = "Customers listed")
     public List<CustomerResponse> list() {
         return customers.list().stream().map(CustomerResponse::from).toList();
+    }
+
+    @GetMapping("/search")
+    @Operation(summary = "Search and page customers")
+    public CustomerPage search(
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "") String query,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "20") int size) {
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        int safePage = Math.max(page, 0);
+        List<CustomerResponse> matches = customers.list().stream()
+                .map(CustomerResponse::from)
+                .filter(customer -> customer.firstNames().toLowerCase().contains(query.toLowerCase())
+                        || customer.lastName().toLowerCase().contains(query.toLowerCase())
+                        || customer.identificationNumber().toLowerCase().contains(query.toLowerCase()))
+                .toList();
+        int from = safePage * safeSize;
+        int to = Math.min(from + safeSize, matches.size());
+        List<CustomerResponse> content = from >= matches.size() ? List.of() : matches.subList(from, to);
+        return new CustomerPage(content, safePage, safeSize, matches.size());
+    }
+
+    public record CustomerPage(List<CustomerResponse> content, int page, int size, int total) {
     }
 
     @PutMapping("/{id}")

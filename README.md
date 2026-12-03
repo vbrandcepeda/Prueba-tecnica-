@@ -4,7 +4,7 @@ Proyecto de prueba técnica para una entidad financiera. El producto se construy
 
 ## Estado
 
-I-01 está integrado como `v0.1.0` e I-02 — Gestión de clientes — como `v0.2.0`. I-03 — Gestión de cuentas financieras — está listo para revisión en `feature/I03-account-management`, con versión objetivo `v0.3.0`.
+El tag `v0.9.0-rc.3` se conserva. PR #14 quedó integrado en `develop` (`0013b005e1f9b0d73aad45b880ce34fa47055ba2`) y su CI posterior al merge pasó (run `47135417265`). I-07 continúa con la limpieza, documentación y validación del candidato final. La decisión D-01 sobre CRUD financiero y la aceptación humana siguen pendientes; no se declara `v1.0.0` ni se integra en `main` sin esos gates.
 
 ## Arquitectura objetivo
 
@@ -36,18 +36,52 @@ Los endpoints aparecen en Swagger (`/swagger-ui.html`) y OpenAPI (`/v3/api-docs`
 | `POST` | `/api/v1/accounts` | Crea cuenta de ahorro o corriente para un cliente existente |
 | `GET` | `/api/v1/accounts/{id}` | Consulta una cuenta |
 | `GET` | `/api/v1/accounts/customer/{customerId}` | Lista las cuentas del cliente |
+| `GET` | `/api/v1/accounts` | Lista todas las cuentas para la interfaz administrativa |
 | `PUT` | `/api/v1/accounts/{id}` | Actualiza únicamente la exención GMF |
 | `POST` | `/api/v1/accounts/{id}/activate` | Activa una cuenta inactiva |
 | `POST` | `/api/v1/accounts/{id}/inactivate` | Inactiva una cuenta activa |
 | `POST` | `/api/v1/accounts/{id}/cancel` | Cancela solo con saldo cero |
 
-Los números son únicos, tienen diez dígitos y usan el prefijo `53` para ahorro y `33` para corriente. Los saldos usan `BigDecimal`/`NUMERIC(19,2)` y no pueden modificarse mediante la API administrativa: I-04 será el único incremento que registre movimientos y altere saldos.
+Los números son únicos, tienen diez dígitos y usan el prefijo `53` para ahorro y `33` para corriente. Los saldos usan `BigDecimal`/`NUMERIC(19,2)` y no pueden modificarse mediante la API administrativa: solo las operaciones financieras validadas registran movimientos y alteran saldos.
+
+## Transacciones financieras (I-04)
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| `POST` | `/api/v1/transactions/deposits` | Consigna fondos |
+| `POST` | `/api/v1/transactions/withdrawals` | Retira fondos |
+| `POST` | `/api/v1/transactions/transfers` | Transfiere entre dos cuentas |
+| `GET` | `/api/v1/transactions` | Lista operaciones |
+| `GET` | `/api/v1/transactions/accounts/{accountId}/movements` | Consulta movimientos |
+| `POST` | `/api/v1/transactions/{operationId}/corrections` | Registra una corrección compensatoria y vinculada |
+| `POST` | `/api/v1/transactions/{operationId}/reverse` | Registra una reversión auditable |
+
+Las solicitudes usan `amount` con hasta dos decimales y pueden incluir `idempotencyKey`. Las operaciones confirmadas se conservan como registros append-only; sus correcciones y reversiones se registran mediante compensaciones vinculadas, sin sobrescribir ni borrar el historial. La equivalencia de estos flujos con CRUD convencional sigue pendiente de aprobación D-01.
+
+## Seguridad local
+
+Las rutas administrativas requieren una sesión autenticada de operador y CSRF. Las contraseñas se generan y guardan solo en `.env` (ignorado por Git). Para configurar valores ausentes, usa `.\scripts\generate-local-credentials.ps1`; para rotar exclusivamente la contraseña del operador usa el procedimiento de [demostración](docs/delivery/DEMO-GUIDE.md). No compartas la salida de `.\scripts\show-demo-credentials.ps1`.
+
+## Frontend administrativo (I-05)
+
+La interfaz React/TypeScript está disponible en `http://127.0.0.1:5173`.
+
+- Dashboard con clientes, cuentas activas, saldo total y operaciones.
+- Registro y eliminación de clientes.
+- Creación de cuentas de ahorro y corriente.
+- Consignaciones, retiros y transferencias.
+- Historial real de operaciones.
+- Validaciones visibles, mensajes de éxito/error y confirmación antes de eliminar.
+- Diseño adaptable y navegación administrativa coherente con los prototipos SVG.
+
+Nginx sirve el build frontend y proxifica `/api` hacia el backend dentro de Compose. No se usan datos simulados como sustituto de las operaciones.
 
 ## Arranque local
 
 Requiere Docker Desktop activo. Desde la raíz:
 
 ```powershell
+.\scripts\generate-local-credentials.ps1
 docker compose up --build -d --wait
 Invoke-RestMethod http://localhost:8088/actuator/health
 ```
@@ -66,7 +100,7 @@ Para verificar backend y PostgreSQL en pruebas automatizadas:
 .\backend\mvnw.cmd -f .\backend\pom.xml clean verify
 ```
 
-En Linux y GitHub Actions el equivalente es `./backend/mvnw -f backend/pom.xml clean verify`. El pipeline también construye Compose y consulta Health/OpenAPI.
+En Linux y GitHub Actions el equivalente es `./backend/mvnw -f backend/pom.xml clean verify`. El pipeline también construye Compose, consulta Health/OpenAPI y ejecuta las pruebas Playwright aisladas. Para el frontend, ejecuta `npm ci`, `npm run lint`, `npm test` y `npm run build` desde `frontend`. Windows CI verifica todos los scripts PowerShell con el parser 5.1 y prueba la rotación sin imprimir credenciales.
 
 ## Desarrollo
 

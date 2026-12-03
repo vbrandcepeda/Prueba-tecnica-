@@ -65,6 +65,12 @@ public class AccountService implements ManageAccountsUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Account> list() {
+        return accounts.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Account> listByCustomer(UUID customerId) {
         customers.get(customerId);
         return accounts.findByCustomerId(customerId);
@@ -72,29 +78,33 @@ public class AccountService implements ManageAccountsUseCase {
 
     @Override
     public Account updateGmfExempt(UUID id, boolean gmfExempt) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.updateGmfExempt(gmfExempt, clock);
-        return accounts.save(account);
+        return accounts.saveAdministrative(account);
     }
 
     @Override
     public Account activate(UUID id) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.activate(clock);
-        return accounts.save(account);
+        return accounts.saveAdministrative(account);
     }
 
     @Override
     public Account inactivate(UUID id) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.inactivate(clock);
-        return accounts.save(account);
+        return accounts.saveAdministrative(account);
     }
 
     @Override
     public Account cancel(UUID id) {
-        Account account = get(id);
+        Account account = lockAccount(id);
         account.cancel(clock);
-        return accounts.save(account);
+        return accounts.saveAdministrative(account);
+    }
+
+    private Account lockAccount(UUID id) {
+        return accounts.findByIdForUpdate(id).orElseThrow(() -> new AccountNotFoundException(id));
     }
 }
