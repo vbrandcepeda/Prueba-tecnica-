@@ -37,7 +37,7 @@
 | Correspondencia runtime-SHA | Sí para release final | Imágenes locales reconstruidas y digests capturados; aún no vinculadas a SHA remoto mediante CI | Compose local | Inspección Docker / Git | NOT_VERIFIED |
 | Reproducibilidad | Sí | Docker Compose y wrapper | Docker Compose/Nginx | Local y CI | PASS |
 | JUnit | Sí | 59 pruebas backend | 4 pruebas Vitest/RTL | `mvnw clean verify`, `npm test` | PASS |
-| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI de PR #13 | Pendiente CI para el nuevo commit; checks anteriores pasaron; PR sigue en borrador |
+| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI de PR #13 | PASS; dos checks `verify` para `e375440a188edb61644c2b09aa1dc9879b3fadb0`; PR sigue en borrador |
 | Frontend y circuito E2E | Sí | API REST | React/TypeScript, autenticación y circuito financiero | Playwright en Compose aislado | PASS 2/2; no se escribieron datos en la base principal |
 
 ## Diferencia entre CRUD convencional y CRUD financiero auditable
@@ -62,6 +62,7 @@ La corrección y reversión financieras se consideran implementadas como flujos 
 - Benchmark guardado previo a seguridad: 28 escenarios, 1,204 respuestas HTTP 200, 0 errores; p95 266.84–1,369.73 ms y throughput 42.18–169.99 req/s con 50 usuarios. Invariantes y reconciliación PASS. No mide la nueva autenticación/corrección.
 - Auditoría de imágenes locales: OSV no reportó vulnerabilidades para backend `sha256:aafb0bb16ee0929175ff39f4f69857e45fb4d98482c2c80f99745d7c8c36f971`, frontend `sha256:3e4094ef46d8d40368e3e772ed2fec79b045e6f680f1c129ef9f764e92a01522` y PostgreSQL `sha256:f94cb2aa80404b199c6fda42c262252d24e63f69d6eabeacad90464b9c009c52`. Grype no está instalado; OSV no entregó inventario por paquete/CVE cuando no detectó avisos. Auditoría parcial, no certificación integral.
 - Dependencias: `npm audit` previamente reportó 0 vulnerabilidades; la evaluación Maven de las nuevas dependencias Spring Security reportó `[]`. No se modificaron manifiestos/lockfiles luego de esos análisis.
-- PR #13: abierto en borrador contra `develop`; los checks remotos conocidos son del SHA anterior. El nuevo commit y sus checks aún están pendientes.
+- PR #13: abierto en borrador contra `develop`; SHA `e375440a188edb61644c2b09aa1dc9879b3fadb0`; ambos checks remotos `verify` PASS (runs `47110155924` y `47110161116`).
+- CI: los runs previos `47109338616` y `47109347988` fallaron durante el readiness del frontend y expusieron en logs únicamente credenciales aleatorias del stack efímero. El teardown terminó correctamente; el workflow ahora oculta dichas credenciales y reintenta errores transitorios.
 - Decisión D-01 sobre la equivalencia entre CRUD financiero auditable y CRUD convencional: pendiente de aprobación humana. No se declara equivalencia.
 - Aceptación humana pendiente. No integrar en `main` ni publicar `v1.0.0` sin GO expreso.
