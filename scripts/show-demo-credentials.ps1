@@ -10,8 +10,8 @@ foreach ($line in [System.IO.File]::ReadAllLines($envPath)) {
         $values[$matches[1]] = $matches[2]
     }
 }
-if ([string]::IsNullOrWhiteSpace($values['TRINITY_OPERATOR_USERNAME'])
-    -or [string]::IsNullOrWhiteSpace($values['TRINITY_OPERATOR_PASSWORD'])) {
+if ([string]::IsNullOrWhiteSpace($values['TRINITY_OPERATOR_USERNAME']) -or
+    [string]::IsNullOrWhiteSpace($values['TRINITY_OPERATOR_PASSWORD'])) {
     throw 'Operator credentials are missing. Run scripts/generate-local-credentials.ps1 first.'
 }
 
