@@ -1,5 +1,11 @@
 # Trinity — Verificación final de seguridad y aceptación
 
+> Actualización al 2026-12-03: los datos de este informe describen la verificación histórica anterior a PR #14 y no acreditan el candidato I-07 actual. PR #14 se fusionó en `develop` en `0013b005e1f9b0d73aad45b880ce34fa47055ba2`; CI posterior al merge `47135417265` pasó. Los tags `v0.9.0-rc.2` y `v0.9.0-rc.3` se preservan. El trabajo I-07 requiere aún CI remoto, prueba desde clon limpio y regresión financiera aislada; D-01 y la aceptación humana siguen pendientes. No se autoriza `main` ni `v1.0.0`.
+
+## Nota de vigencia
+
+Las referencias a PR #13, SHA `e375440a188edb61644c2b09aa1dc9879b3fadb0`, conteos del entorno y candidato RC que aparecen abajo son evidencia histórica del corte previo; la [matriz de aceptación vigente](../I-R/FINAL-ACCEPTANCE-MATRIX.md) contiene el estado actual.
+
 ## Candidato y alcance
 
 - Rama: `feature/I06-I07-release-verification`; PR #13 abierto contra `develop`, todavía en borrador.

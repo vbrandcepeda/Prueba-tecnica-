@@ -1,16 +1,15 @@
 package com.trinity.bankingcore.account.infrastructure.persistence;
 
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import com.trinity.bankingcore.account.application.port.out.AccountRepository;
 import com.trinity.bankingcore.account.domain.Account;
 import com.trinity.bankingcore.account.domain.AccountNumberAlreadyExistsException;
 import com.trinity.bankingcore.customer.application.port.out.CustomerAccountReferenceChecker;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.stereotype.Repository;
-import java.sql.SQLException;
 
 @Repository
 class AccountPersistenceAdapter implements AccountRepository, CustomerAccountReferenceChecker {

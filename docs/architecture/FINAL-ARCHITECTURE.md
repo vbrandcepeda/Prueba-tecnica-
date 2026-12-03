@@ -28,4 +28,20 @@ Las cuentas se bloquean de forma pesimista durante transferencias y mutaciones f
 
 ## Persistencia
 
-V1 crea el esquema base, V2 clientes, V3 cuentas, V4 operaciones y movimientos, V5 endurece idempotencia y V6 registra compensaciones.
+Flyway aplica migraciones acumulativas e inmutables:
+
+- V1: esquema bancario base.
+- V2: clientes.
+- V3: cuentas.
+- V4: operaciones y movimientos financieros.
+- V5: endurecimiento de idempotencia.
+- V6–V7: correcciones y vínculos compensatorios auditables.
+- V8: separación de privilegios de migración y runtime.
+
+## Seguridad de aplicación
+
+El operador se configura mediante variables locales fuera del repositorio. Spring Security usa BCrypt, sesiones HTTP y protección CSRF; los endpoints administrativos requieren rol `OPERATOR`. Las credenciales de runtime PostgreSQL son independientes de las de migración, y el rol de aplicación no puede modificar el historial financiero confirmado.
+
+## Límites de aceptación
+
+La corrección y reversión conservan el historial mediante compensaciones; no son `UPDATE` ni `DELETE` físicos. La equivalencia con CRUD convencional queda sujeta a la decisión humana D-01. El entorno es una aplicación local de demostración, no un servicio bancario regulado ni un despliegue de producción.

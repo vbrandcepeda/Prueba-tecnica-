@@ -239,7 +239,7 @@ class BankingCoreApplicationTests {
                 .andExpect(status().isOk())
                 .andReturn();
         UUID operationId = UUID.fromString(
-                objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText());
+                objectMapper.readTree(created.getResponse().getContentAsString()).get("id").stringValue());
         assertEquals("trinity.operator", jdbcTemplate.queryForObject(
                 "select initiated_by from banking.financial_operations where id = ?",
                 String.class, operationId));
@@ -628,26 +628,30 @@ class BankingCoreApplicationTests {
     void simultaneousIdempotentRequestsPersistOneOperationAndOneEffect() throws Exception {
         UUID customerId = createCustomer("807");
         UUID accountId = createAccount(customerId, "SAVINGS");
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch start = new CountDownLatch(1);
-        List<Future<Integer>> results = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            results.add(executor.submit(() -> {
-                start.await();
-                return mockMvc.perform(transactionRequest(
-                                post("/api/v1/transactions/deposits"),
-                                accountId, null, "42.25", "simultaneous-key"))
-                        .andReturn().getResponse().getStatus();
-            }));
-        }
-        start.countDown();
         int successCount = 0;
-        for (Future<Integer> result : results) {
-            if (result.get() == 200) {
-                successCount++;
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Integer>> results = new ArrayList<>();
+            try {
+                for (int i = 0; i < 2; i++) {
+                    results.add(executor.submit(() -> {
+                        start.await();
+                        return mockMvc.perform(transactionRequest(
+                                        post("/api/v1/transactions/deposits"),
+                                        accountId, null, "42.25", "simultaneous-key"))
+                                .andReturn().getResponse().getStatus();
+                    }));
+                }
+                start.countDown();
+                for (Future<Integer> result : results) {
+                    if (result.get() == 200) {
+                        successCount++;
+                    }
+                }
+            } finally {
+                start.countDown();
             }
         }
-        executor.shutdown();
         assertEquals(2, successCount);
         BigDecimal balance = jdbcTemplate.queryForObject(
                 "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
@@ -662,24 +666,28 @@ class BankingCoreApplicationTests {
     void cancellationConcurrentWithDepositHasNoLostBalanceOrPartialOperation() throws Exception {
         UUID customerId = createCustomer("808");
         UUID accountId = createAccount(customerId, "SAVINGS");
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch start = new CountDownLatch(1);
-        Future<Integer> deposit = executor.submit(() -> {
-            start.await();
-            return mockMvc.perform(transactionRequest(
-                            post("/api/v1/transactions/deposits"),
-                            accountId, null, "100.00", "deposit-vs-cancel"))
-                    .andReturn().getResponse().getStatus();
-        });
-        Future<Integer> cancel = executor.submit(() -> {
-            start.await();
-            return mockMvc.perform(post("/api/v1/accounts/{id}/cancel", accountId))
-                    .andReturn().getResponse().getStatus();
-        });
-        start.countDown();
-        deposit.get();
-        cancel.get();
-        executor.shutdown();
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            CountDownLatch start = new CountDownLatch(1);
+            try {
+                Future<Integer> deposit = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(transactionRequest(
+                                    post("/api/v1/transactions/deposits"),
+                                    accountId, null, "100.00", "deposit-vs-cancel"))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> cancel = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(post("/api/v1/accounts/{id}/cancel", accountId))
+                            .andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                deposit.get();
+                cancel.get();
+            } finally {
+                start.countDown();
+            }
+        }
 
         String status = jdbcTemplate.queryForObject(
                 "select status from banking.accounts where id = ?", String.class, accountId);
@@ -898,23 +906,28 @@ class BankingCoreApplicationTests {
                 "select id from banking.financial_operations where idempotency_key = 'concurrent-correction-deposit'",
                 UUID.class);
 
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        CountDownLatch start = new CountDownLatch(1);
-        Future<Integer> first = executor.submit(() -> {
-            start.await();
-            return mockMvc.perform(correctionRequest(
-                            originalId, accountId, null, "90.00", "concurrent-correction-a", "Correct amount"))
-                    .andReturn().getResponse().getStatus();
-        });
-        Future<Integer> second = executor.submit(() -> {
-            start.await();
-            return mockMvc.perform(correctionRequest(
-                            originalId, accountId, null, "80.00", "concurrent-correction-b", "Correct amount"))
-                    .andReturn().getResponse().getStatus();
-        });
-        start.countDown();
-        List<Integer> statuses = List.of(first.get(), second.get());
-        executor.shutdown();
+        List<Integer> statuses;
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            CountDownLatch start = new CountDownLatch(1);
+            try {
+                Future<Integer> first = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(correctionRequest(
+                                    originalId, accountId, null, "90.00", "concurrent-correction-a", "Correct amount"))
+                            .andReturn().getResponse().getStatus();
+                });
+                Future<Integer> second = executor.submit(() -> {
+                    start.await();
+                    return mockMvc.perform(correctionRequest(
+                                    originalId, accountId, null, "80.00", "concurrent-correction-b", "Correct amount"))
+                            .andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                statuses = List.of(first.get(), second.get());
+            } finally {
+                start.countDown();
+            }
+        }
 
         assertEquals(1, statuses.stream().filter(statusCode -> statusCode == 200).count());
         assertEquals(1, statuses.stream().filter(statusCode -> statusCode == 409).count());
@@ -935,38 +948,42 @@ class BankingCoreApplicationTests {
                         post("/api/v1/transactions/deposits"), accountId, null, "1000.00", "deposit-concurrency"))
                 .andExpect(status().isOk());
 
-        ExecutorService executor = Executors.newFixedThreadPool(12);
-        CountDownLatch ready = new CountDownLatch(12);
-        CountDownLatch start = new CountDownLatch(1);
         AtomicInteger successes = new AtomicInteger();
         AtomicInteger conflicts = new AtomicInteger();
-        List<Future<?>> futures = new ArrayList<>();
-        for (int i = 0; i < 12; i++) {
-            int attempt = i;
-            futures.add(executor.submit(() -> {
-                ready.countDown();
-                try {
-                    start.await();
-                    var response = mockMvc.perform(transactionRequest(
-                                    post("/api/v1/transactions/withdrawals"),
-                                    accountId, null, "100.00", "concurrent-" + attempt))
-                            .andReturn();
-                    if (response.getResponse().getStatus() == 200) {
-                        successes.incrementAndGet();
-                    } else if (response.getResponse().getStatus() == 409) {
-                        conflicts.incrementAndGet();
-                    }
-                } catch (Exception exception) {
-                    throw new RuntimeException(exception);
+        try (ExecutorService executor = Executors.newFixedThreadPool(12)) {
+            CountDownLatch ready = new CountDownLatch(12);
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<?>> futures = new ArrayList<>();
+            try {
+                for (int i = 0; i < 12; i++) {
+                    int attempt = i;
+                    futures.add(executor.submit(() -> {
+                        ready.countDown();
+                        try {
+                            start.await();
+                            var response = mockMvc.perform(transactionRequest(
+                                            post("/api/v1/transactions/withdrawals"),
+                                            accountId, null, "100.00", "concurrent-" + attempt))
+                                    .andReturn();
+                            if (response.getResponse().getStatus() == 200) {
+                                successes.incrementAndGet();
+                            } else if (response.getResponse().getStatus() == 409) {
+                                conflicts.incrementAndGet();
+                            }
+                        } catch (Exception exception) {
+                            throw new RuntimeException(exception);
+                        }
+                    }));
                 }
-            }));
+                ready.await();
+                start.countDown();
+                for (Future<?> future : futures) {
+                    future.get();
+                }
+            } finally {
+                start.countDown();
+            }
         }
-        ready.await();
-        start.countDown();
-        for (Future<?> future : futures) {
-            future.get();
-        }
-        executor.shutdown();
 
         BigDecimal balance = jdbcTemplate.queryForObject(
                 "select balance from banking.accounts where id = ?", BigDecimal.class, accountId);
