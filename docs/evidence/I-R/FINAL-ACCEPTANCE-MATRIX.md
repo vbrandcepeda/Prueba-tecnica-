@@ -32,7 +32,7 @@
 | Correspondencia runtime-SHA | Sí para release final | Imágenes sin etiqueta de commit Git | Compose local | Inspección Docker / Git | NOT_VERIFIED |
 | Reproducibilidad | Sí | Docker Compose y wrapper | Docker Compose/Nginx | Local y CI | PASS |
 | JUnit | Sí | 50 backend | Vitest/RTL | Reportes | PASS |
-| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI | PASS en baseline; candidato pendiente de CI |
+| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI de PR #13 | PASS; dos workflows `verify`, PR permanece en borrador |
 | Frontend | Sí | API REST | React/TypeScript | Playwright | PASS |
 
 ## Decisión
@@ -54,5 +54,5 @@ La reversión queda acreditada como compensación contable y no como actualizaci
 - Rollback intermedio: probado mediante fallo SQL controlado.
 - Docker Compose sigue activo; PostgreSQL/backend saludables y el browser compartido muestra el frontend. El Playwright local no pudo conectar al puerto publicado.
 - Escaneo alternativo OSV: backend 12 hallazgos, frontend 159, PostgreSQL 88; incluye críticos/altos, pero faltan CVE y paquetes afectados y los subtotales no cuadran. Gate de imágenes bloqueado.
-- CI del candidato: pendiente de publicar la rama; CI verde de PR #12 solo corresponde al baseline.
+- CI del PR #13: ambos workflows `verify` posteriores al push finalizaron en PASS (runs 47007318041 y 47007356038); el PR sigue en borrador, sin merge.
 - Aceptación humana: pendiente; no publicar `v1.0.0` sin aprobación expresa.

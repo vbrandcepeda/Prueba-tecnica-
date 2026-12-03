@@ -3,8 +3,8 @@
 ## Candidato y alcance
 
 - Release publicado: `v0.9.0-rc.1`, SHA `50e2594a2d993dfb8f7c0d4f138821c89cb2477a`; no se movió ni reemplazó.
-- Rama de trabajo: `feature/I06-I07-release-verification`, HEAD local `f6f2d5e45d342268b68271c66473caa53dd151b0`.
-- Al inicio de esta recuperación, los cambios no tenían commit ni PR; no se ha integrado ni publicado un release.
+- Rama de trabajo: `feature/I06-I07-release-verification`; commit verificado `a0b5bd58986d89e3801f5de5a9a8e0d9834cad49`.
+- PR #13 en borrador contra `develop`; no integrado ni publicado como release.
 - Compose siguió activo. Imágenes que atendieron las pruebas: backend `sha256:647daf239bafbd1dad0699ce8e14db16aed96700aff501239467ecee8757edb1` y frontend `sha256:a493f3482a65ba8194bc77ffe8faa2accfe07c8ca8c696651499f11a77494b5f`.
 - Las imágenes no contienen una etiqueta de SHA Git verificable. Por ello, que el runtime corresponda exactamente a un commit publicado queda **NOT_VERIFIED**.
 
@@ -21,7 +21,7 @@
 | Frontend lint y build | PASS |
 | Playwright | Un resultado previo registra 2/2 PASS; el intento actual falló antes de navegar (`ERR_EMPTY_RESPONSE` en `127.0.0.1:5173`). La página compartida sigue accesible. |
 | Clon limpio de baseline | PASS reportado para `v0.9.0-rc.1`; no acredita estos cambios locales posteriores |
-| CI remoto | PASS reportado para PR #12 / SHA de baseline; CI del candidato pendiente de push |
+| CI remoto | PASS en PR #13; ambos workflows `verify` posteriores al push completaron correctamente (runs 47007318041 y 47007356038) |
 | API health / OpenAPI / frontend | Backend `UP`; browser compartido renderiza el frontend. La conexión HTTP del Playwright local al puerto 5173 no se completó. |
 | Docker Compose | PASS; PostgreSQL y backend sanos; frontend respondió HTTP 200 |
 | Datos sintéticos | Benchmark: limpieza completada según JSON. Hay clientes `Residual*` preexistentes en PostgreSQL; no se modificaron. Compose permanece activo. |
@@ -68,6 +68,7 @@ Picos observados durante la prueba: backend 556.97% CPU / 465.00 MiB; PostgreSQL
 | Benchmark financiero local e invariantes | PASS |
 | JUnit, Vitest, lint y build | PASS |
 | Playwright E2E local | BLOCKED antes de navegar por `ERR_EMPTY_RESPONSE` |
+| CI remoto del PR #13 | PASS; dos ejecuciones `verify` |
 | Escaneo de imágenes Docker | FAIL/BLOCKED: OSV reportó hallazgos críticos/altos; faltan identificadores y paquetes para validarlos |
 | CRUD literal de transacciones del PDF | FAIL |
 | Correspondencia exacta del runtime con SHA publicado | NOT_VERIFIED |
@@ -75,4 +76,4 @@ Picos observados durante la prueba: backend 556.97% CPU / 465.00 MiB; PostgreSQL
 | Release `v1.0.0` | No autorizado / no publicado |
 | Producción bancaria real | NO-GO |
 
-No se declara cierre definitivo: permanecen la brecha literal de CRUD, los hallazgos de imágenes sin detalle accionable, la regresión Playwright local bloqueada antes de navegar y la aceptación humana. Se preserva `v0.9.0-rc.1`; `rc.2` no es apropiado mientras fallen estos gates y `v1.0.0` requiere aprobación humana expresa.
+No se declara cierre definitivo: permanecen la brecha literal de CRUD, los hallazgos de imágenes sin detalle accionable, la regresión Playwright local bloqueada antes de navegar y la aceptación humana. CI del PR #13 pasó, pero no satisface esos gates funcionales/de seguridad. Se preserva `v0.9.0-rc.1`; `rc.2` no es apropiado mientras fallen estos gates y `v1.0.0` requiere aprobación humana expresa.
