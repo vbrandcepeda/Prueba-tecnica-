@@ -17,6 +17,10 @@ public record TransactionResponse(
         BigDecimal amount,
         String status,
         LocalDateTime occurredAt,
+        UUID correctionOfOperationId,
+        UUID replacementForOperationId,
+        String correctionReason,
+        String initiatedBy,
         List<MovementResponse> movements) {
 
     public static TransactionResponse from(FinancialOperation operation) {
@@ -28,6 +32,10 @@ public record TransactionResponse(
                 operation.amount(),
                 operation.status(),
                 operation.occurredAt(),
+                operation.correctionOfOperationId(),
+                operation.replacementForOperationId(),
+                operation.correctionReason(),
+                operation.initiatedBy(),
                 operation.movements().stream().map(MovementResponse::from).toList());
     }
 

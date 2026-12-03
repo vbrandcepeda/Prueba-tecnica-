@@ -4,6 +4,7 @@ import com.trinity.bankingcore.account.application.port.in.ManageAccountsUseCase
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -22,6 +23,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 @RequestMapping("/api/v1/accounts")
 @Tag(name = "Accounts", description = "Financial account management; balances are transaction-owned")
+@SecurityRequirement(name = "operatorSession")
 public class AccountController {
 
     private final ManageAccountsUseCase accounts;

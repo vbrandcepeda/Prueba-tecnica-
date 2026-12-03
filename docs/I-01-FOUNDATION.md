@@ -223,6 +223,8 @@ M = obligatorio explícito; O = opcional explícito; E = tema de evaluación del
 | D-07 | Edad, fechas y zona | Reloj controlable, fecha civil y límite exacto de 18 años; definir zona | I-02 |
 | D-08 | Nube, JWT, cobertura mínima | No asumir exigencia; seguridad antes de exposición pública; reportar cobertura real | I-06/07 |
 
+La implementación financiera usa consulta individual y compensaciones vinculadas para preservar el historial. Esto no se declara equivalente a `UPDATE`/`DELETE` convencional hasta que D-01 sea aceptado por el evaluador.
+
 ## 5. Estructura de repositorio y stack
 
 ```text

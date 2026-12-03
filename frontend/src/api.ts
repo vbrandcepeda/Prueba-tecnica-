@@ -31,6 +31,10 @@ export type Operation = {
   amount: string
   status: string
   occurredAt: string
+  correctionOfOperationId?: string
+  replacementForOperationId?: string
+  correctionReason?: string
+  initiatedBy: string
   movements: Movement[]
 }
 
@@ -51,20 +55,61 @@ export type AccountStatement = {
   movements: Movement[]
 }
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+function cookie(name: string) {
+  const entry = document.cookie.split('; ').find(value => value.startsWith(`${name}=`))
+  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : undefined
+}
+
+async function getCsrfToken() {
+  const response = await fetch('/api/auth/csrf', { credentials: 'same-origin' })
+  if (!response.ok) throw new ApiError(`HTTP ${response.status}`, response.status)
+  const body = await response.json() as { token: string }
+  return cookie('XSRF-TOKEN') || body.token
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method || 'GET').toUpperCase()
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  new Headers(init?.headers).forEach((value, key) => headers.set(key, value))
+  if (!['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method)) {
+    headers.set('X-XSRF-TOKEN', cookie('XSRF-TOKEN') || await getCsrfToken())
+  }
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    method,
+    credentials: 'same-origin',
+    headers,
   })
   if (!response.ok) {
     const problem = await response.json().catch(() => null)
-    throw new Error(problem?.detail || `HTTP ${response.status}`)
+    if (response.status === 401 && !['/auth/login', '/auth/session'].includes(path)) {
+      window.dispatchEvent(new Event('trinity:session-expired'))
+    }
+    throw new ApiError(problem?.detail || problem?.error || `HTTP ${response.status}`, response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
 export const api = {
+  auth: {
+    session: () => request<{ username: string }>('/auth/session'),
+    login: (username: string, password: string) =>
+      request<void>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      }),
+    logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  },
   customers: {
     list: () => request<Customer[]>('/v1/customers'),
     get: (id: string) => request<Customer>(`/v1/customers/${id}`),
@@ -95,15 +140,27 @@ export const api = {
       request<Operation>('/v1/transactions/withdrawals', { method: 'POST', body: JSON.stringify(body) }),
     transfer: (body: { sourceAccountId: string; destinationAccountId: string; amount: string; idempotencyKey: string }) =>
       request<Operation>('/v1/transactions/transfers', { method: 'POST', body: JSON.stringify(body) }),
+    get: (id: string) => request<Operation>(`/v1/transactions/${id}`),
     list: () => request<Operation[]>('/v1/transactions'),
     movements: (accountId: string) =>
       request<Movement[]>(`/v1/transactions/accounts/${accountId}/movements`),
     statement: (accountId: string) =>
       request<AccountStatement>(`/v1/transactions/accounts/${accountId}/statement`),
-    reverse: (operationId: string, idempotencyKey: string) =>
+    reverse: (operationId: string, body: { idempotencyKey: string; reason: string }) =>
       request<Operation>(`/v1/transactions/${operationId}/reverse`, {
         method: 'POST',
-        body: JSON.stringify({ idempotencyKey }),
+        body: JSON.stringify(body),
       }),
+    correct: (operationId: string, body: {
+      sourceAccountId: string
+      destinationAccountId?: string
+      amount: string
+      idempotencyKey: string
+      reason: string
+    }) =>
+      request<{ originalOperationId: string; reason: string; compensation: Operation; replacement: Operation }>(
+        `/v1/transactions/${operationId}/corrections`,
+        { method: 'POST', body: JSON.stringify(body) },
+      ),
   },
 }

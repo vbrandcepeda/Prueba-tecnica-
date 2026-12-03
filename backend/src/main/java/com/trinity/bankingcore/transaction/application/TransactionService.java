@@ -4,6 +4,7 @@ import com.trinity.bankingcore.account.application.port.out.AccountRepository;
 import com.trinity.bankingcore.account.domain.Account;
 import com.trinity.bankingcore.account.domain.AccountNotFoundException;
 import com.trinity.bankingcore.transaction.application.port.in.ManageTransactionsUseCase;
+import com.trinity.bankingcore.transaction.application.port.in.CorrectTransactionCommand;
 import com.trinity.bankingcore.transaction.application.port.in.TransactionCommand;
 import com.trinity.bankingcore.transaction.application.port.out.TransactionRepository;
 import com.trinity.bankingcore.transaction.domain.FinancialMovement;
@@ -13,13 +14,20 @@ import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
 import com.trinity.bankingcore.transaction.domain.MovementType;
 import com.trinity.bankingcore.transaction.domain.OperationType;
 import com.trinity.bankingcore.transaction.domain.TransactionValidationException;
+import com.trinity.bankingcore.transaction.domain.TransactionCorrection;
+import com.trinity.bankingcore.transaction.domain.TransactionNotFoundException;
+import com.trinity.bankingcore.transaction.domain.TransactionStateException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -61,7 +69,8 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.DEPOSIT, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null,
+                null, null, command.initiatedBy(), now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.CREDIT,
                 amount, account.getBalance(), now);
@@ -85,7 +94,8 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.WITHDRAWAL, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null,
+                null, null, command.initiatedBy(), now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.DEBIT,
                 amount, account.getBalance(), now);
@@ -125,7 +135,8 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.TRANSFER, source.getId(), destination.getId(), amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null,
+                null, null, command.initiatedBy(), now, List.of());
         FinancialMovement debit = new FinancialMovement(
                 UUID.randomUUID(), operationId, source.getId(), MovementType.DEBIT,
                 amount, source.getBalance(), now);
@@ -139,6 +150,13 @@ public class TransactionService implements ManageTransactionsUseCase {
     @Transactional(readOnly = true)
     public List<FinancialOperation> list() {
         return transactions.findAll();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FinancialOperation get(UUID operationId) {
+        return transactions.findById(operationId)
+                .orElseThrow(() -> new TransactionNotFoundException(operationId));
     }
 
     @Override
@@ -193,59 +211,234 @@ public class TransactionService implements ManageTransactionsUseCase {
     }
 
     @Override
-    public FinancialOperation reverse(UUID operationId, String idempotencyKey) {
-        if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            throw new TransactionValidationException("Idempotency key is required for a reversal");
+    public FinancialOperation reverse(UUID operationId, String idempotencyKey, String reason, String initiatedBy) {
+        String key = requiredIdempotencyKey(idempotencyKey);
+        String normalizedReason = requiredReason(reason);
+        String hash = fingerprint("REVERSE|%s|%s".formatted(operationId, normalizedReason));
+        lockIdempotency(key);
+
+        FinancialOperation existing = findIdempotent(key);
+        if (existing != null) {
+            verifyFingerprint(existing, hash);
+            if (!operationId.equals(existing.correctionOfOperationId())) {
+                throw new IdempotencyConflictException();
+            }
+            return existing;
         }
-        lockIdempotency(normalizedKey(idempotencyKey));
-        if (transactions.existsCorrectionOf(operationId)) {
-            throw new TransactionValidationException("Operation was already reversed");
+
+        FinancialOperation original = transactions.lockAndFindById(operationId)
+                .orElseThrow(() -> new TransactionNotFoundException(operationId));
+        ensureCorrectable(original);
+        Map<UUID, Account> lockedAccounts = lockAccounts(
+                original.sourceAccountId(), original.destinationAccountId());
+        OperationType compensationType = original.type() == OperationType.DEPOSIT
+                ? OperationType.WITHDRAWAL
+                : original.type() == OperationType.WITHDRAWAL
+                        ? OperationType.DEPOSIT
+                        : OperationType.TRANSFER;
+        UUID compensationSource = original.type() == OperationType.TRANSFER
+                ? original.destinationAccountId() : original.sourceAccountId();
+        UUID compensationDestination = original.type() == OperationType.TRANSFER
+                ? original.sourceAccountId() : null;
+
+        return applyAndSave(
+                compensationType, compensationSource, compensationDestination, original.amount(),
+                key, hash, operationId, null, normalizedReason, initiatedBy,
+                LocalDateTime.now(clock), lockedAccounts);
+    }
+
+    public FinancialOperation reverse(UUID operationId, String idempotencyKey, String reason) {
+        return reverse(operationId, idempotencyKey, reason, "legacy");
+    }
+
+    @Override
+    public TransactionCorrection correct(
+            UUID operationId, CorrectTransactionCommand command, String initiatedBy) {
+        if (command == null) {
+            throw new TransactionValidationException("Correction details are required");
         }
-        FinancialOperation original = transactions.findById(operationId)
-                .orElseThrow(() -> new TransactionValidationException("Original operation was not found"));
+        String key = requiredIdempotencyKey(command.idempotencyKey());
+        String reason = requiredReason(command.reason());
+        BigDecimal amount = validateAmount(command.amount());
+        String hash = fingerprint("CORRECT|%s|%s|%s|%s|%s".formatted(
+                operationId,
+                command.sourceAccountId(),
+                command.destinationAccountId() == null ? "" : command.destinationAccountId(),
+                amount.toPlainString(),
+                reason));
+        lockIdempotency(key);
+
+        FinancialOperation existing = findIdempotent(key);
+        if (existing != null) {
+            verifyFingerprint(existing, hash);
+            if (!operationId.equals(existing.correctionOfOperationId())) {
+                throw new IdempotencyConflictException();
+            }
+            FinancialOperation replacement = transactions.findReplacementFor(operationId)
+                    .orElseThrow(() -> new IllegalStateException(
+                            "A committed correction must include its replacement operation"));
+            return new TransactionCorrection(operationId, reason, existing, replacement);
+        }
+
+        FinancialOperation original = transactions.lockAndFindById(operationId)
+                .orElseThrow(() -> new TransactionNotFoundException(operationId));
+        ensureCorrectable(original);
+        validateReplacement(original.type(), command);
+        Map<UUID, Account> lockedAccounts = lockAccounts(
+                original.sourceAccountId(),
+                original.destinationAccountId(),
+                command.sourceAccountId(),
+                command.destinationAccountId());
         LocalDateTime now = LocalDateTime.now(clock);
-        UUID correctionId = UUID.randomUUID();
-        FinancialOperation correction;
-        if (original.type() == OperationType.DEPOSIT) {
-            Account account = lockAccount(original.sourceAccountId());
-            account.debit(original.amount(), clock);
-            accounts.saveBalances(account);
-            correction = new FinancialOperation(
-                    correctionId, OperationType.WITHDRAWAL, account.getId(), null, original.amount(),
-                    "COMPLETED", normalizedKey(idempotencyKey), null, operationId, now, List.of());
-            FinancialMovement movement = new FinancialMovement(
-                    UUID.randomUUID(), correctionId, account.getId(), MovementType.DEBIT,
-                    original.amount(), account.getBalance(), now);
-            return transactions.save(correction, List.of(movement));
+
+        OperationType compensationType = original.type() == OperationType.DEPOSIT
+                ? OperationType.WITHDRAWAL
+                : original.type() == OperationType.WITHDRAWAL
+                        ? OperationType.DEPOSIT
+                        : OperationType.TRANSFER;
+        UUID compensationSource = original.type() == OperationType.TRANSFER
+                ? original.destinationAccountId() : original.sourceAccountId();
+        UUID compensationDestination = original.type() == OperationType.TRANSFER
+                ? original.sourceAccountId() : null;
+        FinancialOperation compensation = applyAndSave(
+                compensationType, compensationSource, compensationDestination, original.amount(),
+                key, hash, operationId, null, reason, initiatedBy, now, lockedAccounts);
+        FinancialOperation replacement = applyAndSave(
+                original.type(), command.sourceAccountId(), command.destinationAccountId(), amount,
+                null, null, null, operationId, reason, initiatedBy, now, lockedAccounts);
+        return new TransactionCorrection(operationId, reason, compensation, replacement);
+    }
+
+    public TransactionCorrection correct(UUID operationId, CorrectTransactionCommand command) {
+        return correct(operationId, command, "legacy");
+    }
+
+    private void ensureCorrectable(FinancialOperation original) {
+        if (original.correctionOfOperationId() != null) {
+            throw new TransactionStateException("Compensation operations cannot be corrected or reversed");
         }
-        if (original.type() == OperationType.WITHDRAWAL) {
-            Account account = lockAccount(original.sourceAccountId());
-            account.credit(original.amount(), clock);
-            accounts.saveBalances(account);
-            correction = new FinancialOperation(
-                    correctionId, OperationType.DEPOSIT, account.getId(), null, original.amount(),
-                    "COMPLETED", normalizedKey(idempotencyKey), null, operationId, now, List.of());
-            FinancialMovement movement = new FinancialMovement(
-                    UUID.randomUUID(), correctionId, account.getId(), MovementType.CREDIT,
-                    original.amount(), account.getBalance(), now);
-            return transactions.save(correction, List.of(movement));
+        if (transactions.existsCorrectionOf(original.id())
+                || transactions.existsReplacementFor(original.id())) {
+            throw new TransactionStateException("Operation already has a compensation or replacement");
         }
-        Account source = lockAccount(original.destinationAccountId());
-        Account destination = lockAccount(original.sourceAccountId());
-        source.debit(original.amount(), clock);
-        destination.credit(original.amount(), clock);
-        accounts.saveBalances(source);
-        accounts.saveBalances(destination);
-        correction = new FinancialOperation(
-                correctionId, OperationType.TRANSFER, source.getId(), destination.getId(), original.amount(),
-                "COMPLETED", normalizedKey(idempotencyKey), null, operationId, now, List.of());
-        FinancialMovement debit = new FinancialMovement(
-                UUID.randomUUID(), correctionId, source.getId(), MovementType.DEBIT,
-                original.amount(), source.getBalance(), now);
-        FinancialMovement credit = new FinancialMovement(
-                UUID.randomUUID(), correctionId, destination.getId(), MovementType.CREDIT,
-                original.amount(), destination.getBalance(), now);
-        return transactions.save(correction, List.of(debit, credit));
+    }
+
+    private static void validateReplacement(
+            OperationType originalType, CorrectTransactionCommand command) {
+        if (command.sourceAccountId() == null) {
+            throw new TransactionValidationException("A replacement source account is required");
+        }
+        if (originalType == OperationType.TRANSFER) {
+            if (command.destinationAccountId() == null) {
+                throw new TransactionValidationException("A replacement destination account is required");
+            }
+            if (command.sourceAccountId().equals(command.destinationAccountId())) {
+                throw new TransactionValidationException("Source and destination accounts must be different");
+            }
+        } else if (command.destinationAccountId() != null) {
+            throw new TransactionValidationException("Only a transfer can have a destination account");
+        }
+    }
+
+    private Map<UUID, Account> lockAccounts(UUID... accountIds) {
+        TreeSet<UUID> orderedIds = new TreeSet<>();
+        for (UUID accountId : accountIds) {
+            if (accountId != null) {
+                orderedIds.add(accountId);
+            }
+        }
+        Map<UUID, Account> locked = new HashMap<>();
+        for (UUID accountId : orderedIds) {
+            locked.put(accountId, lockAccount(accountId));
+        }
+        return locked;
+    }
+
+    private FinancialOperation applyAndSave(
+            OperationType type,
+            UUID sourceAccountId,
+            UUID destinationAccountId,
+            BigDecimal amount,
+            String idempotencyKey,
+            String idempotencyHash,
+            UUID correctionOfOperationId,
+            UUID replacementForOperationId,
+            String correctionReason,
+            String initiatedBy,
+            LocalDateTime occurredAt,
+            Map<UUID, Account> lockedAccounts) {
+        BigDecimal normalizedAmount = validateAmount(amount);
+        UUID operationId = UUID.randomUUID();
+        List<FinancialMovement> movements = new ArrayList<>(2);
+        Account source = lockedAccount(lockedAccounts, sourceAccountId);
+
+        if (type == OperationType.DEPOSIT) {
+            source.credit(normalizedAmount, clock);
+            accounts.saveBalances(source);
+            movements.add(new FinancialMovement(
+                    UUID.randomUUID(), operationId, source.getId(), MovementType.CREDIT,
+                    normalizedAmount, source.getBalance(), occurredAt));
+        } else if (type == OperationType.WITHDRAWAL) {
+            source.debit(normalizedAmount, clock);
+            accounts.saveBalances(source);
+            movements.add(new FinancialMovement(
+                    UUID.randomUUID(), operationId, source.getId(), MovementType.DEBIT,
+                    normalizedAmount, source.getBalance(), occurredAt));
+        } else {
+            if (destinationAccountId == null || sourceAccountId.equals(destinationAccountId)) {
+                throw new TransactionValidationException("Transfer accounts must be different and present");
+            }
+            Account destination = lockedAccount(lockedAccounts, destinationAccountId);
+            source.debit(normalizedAmount, clock);
+            destination.credit(normalizedAmount, clock);
+            accounts.saveBalances(source);
+            accounts.saveBalances(destination);
+            movements.add(new FinancialMovement(
+                    UUID.randomUUID(), operationId, source.getId(), MovementType.DEBIT,
+                    normalizedAmount, source.getBalance(), occurredAt));
+            movements.add(new FinancialMovement(
+                    UUID.randomUUID(), operationId, destination.getId(), MovementType.CREDIT,
+                    normalizedAmount, destination.getBalance(), occurredAt));
+        }
+
+        FinancialOperation operation = new FinancialOperation(
+                operationId, type, sourceAccountId, destinationAccountId, normalizedAmount,
+                "COMPLETED", idempotencyKey, idempotencyHash, correctionOfOperationId,
+                replacementForOperationId, correctionReason, initiatedBy, occurredAt, List.of());
+        return transactions.save(operation, movements);
+    }
+
+    private static Account lockedAccount(Map<UUID, Account> lockedAccounts, UUID accountId) {
+        if (accountId == null) {
+            throw new TransactionValidationException("Account is required");
+        }
+        Account account = lockedAccounts.get(accountId);
+        if (account == null) {
+            throw new AccountNotFoundException(accountId);
+        }
+        return account;
+    }
+
+    private static String requiredIdempotencyKey(String idempotencyKey) {
+        String key = normalizedKey(idempotencyKey);
+        if (key == null) {
+            throw new TransactionValidationException("Idempotency key is required");
+        }
+        if (key.length() > 100) {
+            throw new TransactionValidationException("Idempotency key must not exceed 100 characters");
+        }
+        return key;
+    }
+
+    private static String requiredReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new TransactionValidationException("A correction reason is required");
+        }
+        String normalizedReason = reason.trim();
+        if (normalizedReason.length() > 500) {
+            throw new TransactionValidationException("Correction reason must not exceed 500 characters");
+        }
+        return normalizedReason;
     }
 
     private Account lockAccount(UUID id) {
@@ -288,6 +481,10 @@ public class TransactionService implements ManageTransactionsUseCase {
                 source,
                 destination == null ? "" : destination,
                 amount.setScale(2).toPlainString());
+        return fingerprint(raw);
+    }
+
+    private static String fingerprint(String raw) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(raw.getBytes(StandardCharsets.UTF_8));

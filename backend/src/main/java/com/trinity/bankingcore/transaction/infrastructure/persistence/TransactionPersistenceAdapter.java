@@ -35,9 +35,15 @@ class TransactionPersistenceAdapter implements TransactionRepository {
 
     @Override
     public Optional<FinancialOperation> findById(UUID id) {
-        return operations.findById(id).map(entity ->
-                entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
-                        .map(FinancialMovementEntity::toDomain).toList()));
+        return operations.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<FinancialOperation> lockAndFindById(UUID id) {
+        entityManager.createNativeQuery("select pg_advisory_xact_lock(hashtext(:key))")
+                .setParameter("key", "operation:" + id)
+                .getSingleResult();
+        return operations.findById(id).map(this::toDomain);
     }
 
     @Override
@@ -46,19 +52,33 @@ class TransactionPersistenceAdapter implements TransactionRepository {
     }
 
     @Override
+    public boolean existsReplacementFor(UUID originalOperationId) {
+        return operations.existsByReplacementForOperationId(originalOperationId);
+    }
+
+    @Override
     public Optional<FinancialOperation> findByIdempotencyKey(String idempotencyKey) {
-        return operations.findByIdempotencyKey(idempotencyKey).map(entity ->
-                entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
-                        .map(FinancialMovementEntity::toDomain)
-                        .toList()));
+        return operations.findByIdempotencyKey(idempotencyKey).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<FinancialOperation> findReplacementFor(UUID originalOperationId) {
+        return operations.findByReplacementForOperationId(originalOperationId).map(this::toDomain);
     }
 
     @Override
     public FinancialOperation save(FinancialOperation operation, List<FinancialMovement> movementList) {
         try {
-            FinancialOperationEntity saved = operations.saveAndFlush(FinancialOperationEntity.from(operation));
+            FinancialOperationEntity saved = FinancialOperationEntity.from(operation);
+            entityManager.persist(saved);
+            entityManager.flush();
             List<FinancialMovement> savedMovements = movementList.stream()
-                    .map(movement -> movements.saveAndFlush(FinancialMovementEntity.from(movement)).toDomain())
+                    .map(movement -> {
+                        FinancialMovementEntity entity = FinancialMovementEntity.from(movement);
+                        entityManager.persist(entity);
+                        entityManager.flush();
+                        return entity.toDomain();
+                    })
                     .toList();
             return saved.toDomain(savedMovements);
         } catch (DataIntegrityViolationException exception) {
@@ -71,6 +91,12 @@ class TransactionPersistenceAdapter implements TransactionRepository {
         return operations.findAllByOrderByOccurredAtDesc().stream()
                 .map(entity -> entity.toDomain(List.of()))
                 .toList();
+    }
+
+    private FinancialOperation toDomain(FinancialOperationEntity entity) {
+        return entity.toDomain(movements.findByOperationIdOrderByOccurredAtAsc(entity.getId()).stream()
+                .map(FinancialMovementEntity::toDomain)
+                .toList());
     }
 
     @Override

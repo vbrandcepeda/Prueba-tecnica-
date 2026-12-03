@@ -8,9 +8,12 @@ import java.util.UUID;
 
 public interface TransactionRepository {
     Optional<FinancialOperation> findById(UUID id);
+    Optional<FinancialOperation> lockAndFindById(UUID id);
     boolean existsCorrectionOf(UUID originalOperationId);
+    boolean existsReplacementFor(UUID originalOperationId);
     void acquireIdempotencyLock(String idempotencyKey);
     Optional<FinancialOperation> findByIdempotencyKey(String idempotencyKey);
+    Optional<FinancialOperation> findReplacementFor(UUID originalOperationId);
     FinancialOperation save(FinancialOperation operation, List<FinancialMovement> movements);
     List<FinancialOperation> findAll();
     List<FinancialMovement> findMovementsByAccount(UUID accountId);

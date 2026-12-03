@@ -10,7 +10,8 @@ import com.trinity.bankingcore.customer.domain.CustomerNotFoundException;
 import com.trinity.bankingcore.customer.domain.CustomerValidationException;
 import com.trinity.bankingcore.transaction.domain.TransactionValidationException;
 import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
-import com.trinity.bankingcore.transaction.domain.IdempotencyConflictException;
+import com.trinity.bankingcore.transaction.domain.TransactionNotFoundException;
+import com.trinity.bankingcore.transaction.domain.TransactionStateException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -102,6 +103,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IdempotencyConflictException.class)
     ProblemDetail handleIdempotencyConflict(IdempotencyConflictException exception) {
         return problem(HttpStatus.CONFLICT, "idempotency_conflict", exception.getMessage());
+    }
+
+    @ExceptionHandler(TransactionNotFoundException.class)
+    ProblemDetail handleTransactionNotFound(TransactionNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, "transaction_not_found", exception.getMessage());
+    }
+
+    @ExceptionHandler(TransactionStateException.class)
+    ProblemDetail handleTransactionState(TransactionStateException exception) {
+        return problem(HttpStatus.CONFLICT, "transaction_state_conflict", exception.getMessage());
     }
 
     @ExceptionHandler(JpaSystemException.class)
