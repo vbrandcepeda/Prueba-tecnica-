@@ -9,6 +9,11 @@ aside nav button.active { background: #304e70; color: #fff; font-weight: 700; }
 aside small { margin-top: auto; color: #a7bad0; padding: 12px; }
 main { padding: 28px 32px 48px; min-width: 0; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.auth-shell { min-height: 100vh; display: grid; place-items: center; background: #f3f6fa; padding: 20px; }
+.auth-panel { width: min(100%, 430px); padding: 30px; }
+.auth-panel h1 { margin-bottom: 10px; }
+.auth-panel > p:not(.eyebrow) { color: #52667b; margin-bottom: 22px; }
 h1, h2 { margin: 0; }
 h1 { font-size: 29px; }
 h2 { font-size: 19px; margin-bottom: 16px; }

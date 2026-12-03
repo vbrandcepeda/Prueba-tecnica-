@@ -10,6 +10,9 @@ services:
       POSTGRES_LEGACY_USER: ${POSTGRES_LEGACY_USER:-banking_app}
       BANKING_APP_USER: ${BANKING_APP_USER:-banking_runtime}
       BANKING_APP_PASSWORD: ${BANKING_APP_PASSWORD:?BANKING_APP_PASSWORD must be set outside source}
+      MIGRATION_DB_USER: ${MIGRATION_DB_USER:-banking_migrator}
+      MIGRATION_DB_PASSWORD: ${BANKING_MIGRATOR_PASSWORD:?BANKING_MIGRATOR_PASSWORD must be set outside source}
+      BANKING_MIGRATOR_PASSWORD: ${BANKING_MIGRATOR_PASSWORD:?BANKING_MIGRATOR_PASSWORD must be set outside source}
     ports:
       - "${DB_BIND_ADDRESS:-127.0.0.1}:${DB_HOST_PORT:-5433}:5432"
     volumes:
@@ -22,6 +25,24 @@ services:
       retries: 10
     restart: unless-stopped
 
+  migrate:
+    build:
+      context: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-banking_core}
+      DB_USERNAME: ${MIGRATION_DB_USER:-banking_migrator}
+      DB_PASSWORD: ${BANKING_MIGRATOR_PASSWORD:?BANKING_MIGRATOR_PASSWORD must be set outside source}
+      MIGRATION_DB_USER: ${MIGRATION_DB_USER:-banking_migrator}
+      MIGRATION_DB_PASSWORD: ${BANKING_MIGRATOR_PASSWORD:?BANKING_MIGRATOR_PASSWORD must be set outside source}
+      TRINITY_OPERATOR_USERNAME: ${TRINITY_OPERATOR_USERNAME:?TRINITY_OPERATOR_USERNAME must be set outside source}
+      TRINITY_OPERATOR_PASSWORD: ${TRINITY_OPERATOR_PASSWORD:?TRINITY_OPERATOR_PASSWORD must be set outside source}
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+    command: ["java", "-jar", "/app/app.jar", "--spring.main.web-application-type=none"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   backend:
     build:
       context: ./backend
@@ -29,11 +50,18 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-banking_core}
       DB_USERNAME: ${BANKING_APP_USER:-banking_runtime}
       DB_PASSWORD: ${BANKING_APP_PASSWORD:?BANKING_APP_PASSWORD must be set outside source}
+      TRINITY_OPERATOR_USERNAME: ${TRINITY_OPERATOR_USERNAME:?TRINITY_OPERATOR_USERNAME must be set outside source}
+      TRINITY_OPERATOR_PASSWORD: ${TRINITY_OPERATOR_PASSWORD:?TRINITY_OPERATOR_PASSWORD must be set outside source}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-20m}
+      SPRING_FLYWAY_ENABLED: "false"
     ports:
       - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:${BACKEND_HOST_PORT:-8088}:8080"
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health >/dev/null"]
       interval: 15s

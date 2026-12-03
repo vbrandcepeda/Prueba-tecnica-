@@ -1,79 +1,64 @@
-# Trinity — Verificación final de calidad
+# Trinity — Verificación final de seguridad y aceptación
 
 ## Candidato y alcance
 
-- Release publicado: `v0.9.0-rc.1`, SHA `50e2594a2d993dfb8f7c0d4f138821c89cb2477a`; no se movió ni reemplazó.
-- Rama de trabajo: `feature/I06-I07-release-verification`; commit verificado `a0b5bd58986d89e3801f5de5a9a8e0d9834cad49`.
-- PR #13 en borrador contra `develop`; no integrado ni publicado como release.
-- Compose siguió activo. Imágenes que atendieron las pruebas: backend `sha256:647daf239bafbd1dad0699ce8e14db16aed96700aff501239467ecee8757edb1` y frontend `sha256:a493f3482a65ba8194bc77ffe8faa2accfe07c8ca8c696651499f11a77494b5f`.
-- Las imágenes no contienen una etiqueta de SHA Git verificable. Por ello, que el runtime corresponda exactamente a un commit publicado queda **NOT_VERIFIED**.
+- Rama: `feature/I06-I07-release-verification`; PR #13 abierto contra `develop`, todavía en borrador.
+- SHA remoto inspeccionado antes de este cierre: `d8d5b8461a313043a86a9d436ca2b41dde8bca9a`. Los dos checks `verify` de ese SHA pasaron; los checks del nuevo commit quedan pendientes.
+- `v0.9.0-rc.1` no se modificó. No se ha publicado `v0.9.0-rc.2`, integrado `main` ni publicado `v1.0.0`.
+- Compose local permanece activo y enlazado a loopback. Los digests locales finales se listan en la sección de auditoría.
 
 ## Calidad automatizada
 
 | Control | Resultado |
 |---|---|
-| Maven `verify` | PASS; 50 pruebas, 0 fallos/errores |
-| Cobertura global JaCoCo | 93.83% líneas (730/778), 86.11% ramas (155/180) |
-| Dominio y aplicación críticos | 97.63% líneas (453/464), 92.25% ramas (131/142) |
-| Servicios | 98.46% líneas (256/260), 95.35% ramas (82/86) |
-| Controladores | 98.25% líneas (112/114), 90.00% ramas (18/20) |
+| Maven `clean verify` | PASS; 59 pruebas, 0 fallos/errores |
+| Cobertura crítica comparable | 95.52% líneas (555/581), 86.76% ramas (177/204); mismo alcance de dominio/aplicación de cuentas, clientes y transacciones que la medición histórica |
+| Cobertura global JaCoCo | 93.09% líneas (957/1,028), 81.88% ramas (226/276) |
+| Paquete de seguridad | 91.84% líneas (90/98), 73.53% ramas (25/34); informado aparte y fuera del gate crítico histórico |
 | Vitest | PASS; 4 pruebas |
 | Frontend lint y build | PASS |
-| Playwright | Un resultado previo registra 2/2 PASS; el intento actual falló antes de navegar (`ERR_EMPTY_RESPONSE` en `127.0.0.1:5173`). La página compartida sigue accesible. |
-| Clon limpio de baseline | PASS reportado para `v0.9.0-rc.1`; no acredita estos cambios locales posteriores |
-| CI remoto | PASS en PR #13; ambos workflows `verify` posteriores al push completaron correctamente (runs 47007318041 y 47007356038) |
-| API health / OpenAPI / frontend | Backend `UP`; browser compartido renderiza el frontend. La conexión HTTP del Playwright local al puerto 5173 no se completó. |
-| Docker Compose | PASS; PostgreSQL y backend sanos; frontend respondió HTTP 200 |
-| Datos sintéticos | Benchmark: limpieza completada según JSON. Hay clientes `Residual*` preexistentes en PostgreSQL; no se modificaron. Compose permanece activo. |
+| Playwright financiero | PASS; 2/2 en Compose aislado con PostgreSQL |
+| Autenticación API principal | Anónimo 401; sin CSRF 403; credencial inválida 401; login 204; sesión/lectura protegida 200; logout 204; sesión posterior 401 |
+| Cookies | Sesión HttpOnly/SameSite=Lax; CSRF SameSite=Lax. `Secure=false` en HTTP loopback local |
+| Backend y frontend locales | Health/API 200 en `127.0.0.1:8088`; frontend 200 en `127.0.0.1:5173` |
+| PostgreSQL | 16.16 healthy en `127.0.0.1:5433`; migraciones V1–V8 |
 
-Se corrigió el benchmark para incluir el nivel de concurrencia en cada clave de idempotencia. La versión anterior reutilizaba claves entre niveles y podía contar respuestas idempotentes como operaciones nuevas. El E2E ahora espera la respuesta HTTP 201 de creación del cliente y usa identificación/correo únicos. En esta recuperación, el navegador Playwright local recibió `ERR_EMPTY_RESPONSE` antes de enviar peticiones o crear datos; no se reiniciaron los contenedores.
+El Playwright aislado cubrió login/logout, cliente, cuentas, consignación, lectura individual, corrección vinculada, transferencia, retiro, reversión y conciliación. No escribió en la base principal.
+
+## Conservación de datos y privilegios
+
+- Se creó un respaldo custom-format previo a la migración y se restauró en un PostgreSQL aislado. Los conteos y hashes por fila de clientes, cuentas, operaciones y movimientos coincidieron con el origen.
+- La migración de roles se ejecutó dos veces en la copia restaurada; ambas ejecuciones fueron seguras y no alteraron datos. Después se aplicó V8 desde V7 con `banking_migrator`.
+- La base principal se migró tras verificar restauración y correspondencia de credenciales. El volumen `prueba-tecnica-_banking-postgres-data` se conservó; se creó además un respaldo custom-format postmigración.
+- Conteos principales después del cambio: 12 clientes, 20 cuentas, 24 operaciones y 33 movimientos. Los hashes de campos originales coinciden; V8 añadió `initiated_by='legacy'` a las 24 operaciones históricas.
+- `banking_runtime` no es superusuario, propietario ni miembro de otros roles; no tiene `CREATE` en base/esquema y no puede crear roles, modificar operaciones/movimientos ni escribir en el historial Flyway. El arranque del backend con runtime funcionó en una copia restaurada y en la base principal.
 
 ## Rendimiento financiero local
 
-Comando reproducido: `python scripts\financial-benchmark.py --workers 1 10 25 50 --iterations 2`.
+El benchmark guardado se ejecutó antes de la autenticación y de medir las rutas de corrección. No se repitió carga contra la base de aceptación humana.
 
-- 1.204 solicitudes completadas; 0 errores HTTP; 100 solicitudes por escenario al nivel de 50 usuarios.
-- Cada operación financiera registró 172 éxitos acumulados por nivel de concurrencia (depósitos, retiros y transferencias, respectivamente).
-- Invariantes: saldo total final `$1,000,000.00`; disponible igual al saldo contable; cierre de extracto igual al saldo; limpieza sintética completada.
-- Throughput se calculó como solicitudes completadas / tiempo total de pared del escenario.
+- 28 escenarios, 1,204 solicitudes HTTP 200, 0 errores; concurrencia máxima 50.
+- Operaciones registradas: 172 consignaciones, 172 retiros y 172 transferencias.
+- Invariantes: saldo total esperado `$1,000,000.00`, disponible igual al saldo contable y cierre de extracto igual al saldo.
+- A 50 usuarios, p95 observado: 266.84–1,369.73 ms; throughput: 42.18–169.99 solicitudes/s.
+- Son mediciones locales, no una proyección de producción, ni un benchmark de las nuevas rutas autenticadas.
 
-Resultados a 50 usuarios:
+El JSON completo está en [financial-benchmark.json](./financial-benchmark.json).
 
-| Escenario | Solicitudes | RPS | p50 | p95 | p99 | Errores |
-|---|---:|---:|---:|---:|---:|---:|
-| Búsqueda de clientes | 100 | 145.55 | 185.06 ms | 266.84 ms | 283.35 ms | 0 |
-| Listado de cuentas | 100 | 169.99 | 212.38 ms | 336.98 ms | 357.29 ms | 0 |
-| Listado de transacciones | 100 | 107.77 | 338.65 ms | 527.51 ms | 574.17 ms | 0 |
-| Extracto por periodo | 100 | 164.67 | 219.30 ms | 382.06 ms | 422.34 ms | 0 |
-| Consignación | 100 | 43.29 | 693.81 ms | 1,369.73 ms | 2,053.78 ms | 0 |
-| Retiro | 100 | 60.13 | 575.83 ms | 1,037.29 ms | 1,502.69 ms | 0 |
-| Transferencia | 100 | 42.18 | 1,007.59 ms | 1,225.71 ms | 1,280.01 ms | 0 |
+## Seguridad de dependencias e imágenes
 
-Picos observados durante la prueba: backend 556.97% CPU / 465.00 MiB; PostgreSQL 58.50% / 54.38 MiB; frontend 0.00% / 8.31 MiB. El porcentaje de CPU de Docker puede superar 100% al agregarse sobre varios núcleos. Estas son mediciones de una ejecución local, no una proyección de producción. El JSON completo para los niveles 1, 10, 25 y 50 está en [financial-benchmark.json](./financial-benchmark.json).
+- La revisión Maven previa de las nuevas dependencias Spring Security no reportó avisos (`[]`); `npm audit` reportó 0 vulnerabilidades en la revisión previa. Los manifiestos y lockfiles no cambiaron después.
+- OSV no reportó vulnerabilidades para las imágenes locales finales:
+  - Backend: `sha256:aafb0bb16ee0929175ff39f4f69857e45fb4d98482c2c80f99745d7c8c36f971`
+  - Frontend: `sha256:3e4094ef46d8d40368e3e772ed2fec79b045e6f680f1c129ef9f764e92a01522`
+  - PostgreSQL: `sha256:f94cb2aa80404b199c6fda42c262252d24e63f69d6eabeacad90464b9c009c52`
+- Grype no está instalado. OSV no entregó inventario por paquete, identificadores CVE, versión corregida o aplicabilidad al no encontrar avisos. No se repitió el escaneo Trivy bloqueado.
+- La auditoría de imágenes es **parcial**: no se afirma certificación integral ni ausencia universal de vulnerabilidades.
 
-## Seguridad y fidelidad
+## Fidelidad, gates y dictamen
 
-- `npm audit`: 0 vulnerabilidades conocidas en 166 dependencias, según evidencia previa.
-- Maven: se identificaron dos advisories medianas de `commons-compress:1.24.0` en scope de test; se fijó `1.26.0` y la comprobación puntual posterior quedó limpia. No se reportaron CVE críticos/altos aplicables en ese análisis.
-- Imágenes Docker: Trivy no está instalado en Windows y el intento previo expiró. Como alternativa acotada, se consultó OSV sobre las imágenes existentes, sin reconstruirlas: backend reportó 12 vulnerabilidades (5 altas, 1 media); frontend 159 (10 críticas, 62 altas, 59 medias, 13 bajas); PostgreSQL 88 (8 críticas, 43 altas, 21 medias, 11 bajas). Los subtotales no cuadran con los totales y el resultado no incluyó CVE ni paquetes afectados; por tanto, el análisis no es suficiente para remediar ni declarar las imágenes limpias. Gate de imágenes **FAIL/BLOCKED**.
-- Puertos de Compose enlazados a `127.0.0.1`; no se desplegó públicamente. No hay autenticación productiva y la imagen frontend Nginx no define usuario no privilegiado: no apto para producción sin endurecimiento adicional.
-- El PDF exige CRUD de transacciones. El API crea y lista operaciones, expone movimientos/extractos y permite reversión compensatoria, pero no ofrece lectura por ID, actualización convencional ni eliminación. **FAIL literal**; la reversión no es equivalente y no se añadieron mutaciones que rompan la inmutabilidad contable.
-- Paginación de cuentas/transacciones no implementada. El E2E automatizado cubre navegación y el circuito financiero positivo, no sustituye todos los escenarios negativos ni la aceptación humana.
-
-## Dictamen
-
-| Criterio | Estado |
-|---|---|
-| Objetivos internos de cobertura 85/80 | PASS |
-| Benchmark financiero local e invariantes | PASS |
-| JUnit, Vitest, lint y build | PASS |
-| Playwright E2E local | BLOCKED antes de navegar por `ERR_EMPTY_RESPONSE` |
-| CI remoto del PR #13 | PASS; dos ejecuciones `verify` |
-| Escaneo de imágenes Docker | FAIL/BLOCKED: OSV reportó hallazgos críticos/altos; faltan identificadores y paquetes para validarlos |
-| CRUD literal de transacciones del PDF | FAIL |
-| Correspondencia exacta del runtime con SHA publicado | NOT_VERIFIED |
-| Aceptación humana | Pendiente |
-| Release `v1.0.0` | No autorizado / no publicado |
-| Producción bancaria real | NO-GO |
-
-No se declara cierre definitivo: permanecen la brecha literal de CRUD, los hallazgos de imágenes sin detalle accionable, la regresión Playwright local bloqueada antes de navegar y la aceptación humana. CI del PR #13 pasó, pero no satisface esos gates funcionales/de seguridad. Se preserva `v0.9.0-rc.1`; `rc.2` no es apropiado mientras fallen estos gates y `v1.0.0` requiere aprobación humana expresa.
+- D-01: corrección por compensación/sustitución y reversión auditable preservan los movimientos confirmados. La equivalencia con CRUD convencional sigue **pendiente de aprobación humana**; no se declara aprobada ni se introducen tipos financieros adicionales.
+- Los objetivos internos de cobertura crítica 85/80, Maven, frontend, Playwright y permisos se verificaron localmente.
+- CI del PR #13 pasó para el SHA anterior `d8d5b8461a313043a86a9d436ca2b41dde8bca9a`; debe verificarse nuevamente sobre el nuevo SHA remoto.
+- Aceptación humana pendiente. No integrar en `main` ni publicar `v1.0.0` sin GO humano expreso.
+- La versión candidata `v0.9.0-rc.2` solo procede después de completar los gates protegidos y acreditar el SHA definitivo.

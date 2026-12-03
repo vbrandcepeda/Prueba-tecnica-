@@ -6,6 +6,12 @@ describe('administrative frontend', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const path = String(input)
+      if (path.endsWith('/api/auth/session')) {
+        return new Response(JSON.stringify({ username: 'test-operator' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
       if (path.endsWith('/api/v1/customers')) {
         return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } })
       }

@@ -362,7 +362,7 @@ class TransactionServiceTest {
         @Override public Optional<FinancialOperation> findById(UUID id) {
             return Optional.ofNullable(operations.get(id));
         }
-        @Override public Optional<FinancialOperation> findByIdForUpdate(UUID id) { return findById(id); }
+        @Override public Optional<FinancialOperation> lockAndFindById(UUID id) { return findById(id); }
         @Override public boolean existsCorrectionOf(UUID id) {
             return operations.values().stream().anyMatch(operation -> id.equals(operation.correctionOfOperationId()));
         }

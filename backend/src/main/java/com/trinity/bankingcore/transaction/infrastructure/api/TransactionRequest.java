@@ -15,8 +15,8 @@ public record TransactionRequest(
         @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal amount,
         @Size(max = 100) String idempotencyKey) {
 
-    TransactionCommand toCommand() {
+    TransactionCommand toCommand(String initiatedBy) {
         UUID source = accountId != null ? accountId : sourceAccountId;
-        return new TransactionCommand(source, destinationAccountId, amount, idempotencyKey);
+        return new TransactionCommand(source, destinationAccountId, amount, idempotencyKey, initiatedBy);
     }
 }

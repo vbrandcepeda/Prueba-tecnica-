@@ -1,14 +1,37 @@
-\getenv app_user BANKING_APP_USER
-\getenv app_password BANKING_APP_PASSWORD
+\set ON_ERROR_STOP on
+\getenv runtime_password BANKING_APP_PASSWORD
+\getenv migrator_password BANKING_MIGRATOR_PASSWORD
 \getenv database_name POSTGRES_DB
 
-CREATE ROLE :"app_user" WITH
+CREATE ROLE banking_migrator WITH
     LOGIN
-    PASSWORD :'app_password'
+    PASSWORD :'migrator_password'
     NOSUPERUSER
     NOCREATEDB
     NOCREATEROLE
     NOREPLICATION;
 
-CREATE SCHEMA banking AUTHORIZATION :"app_user";
-GRANT CREATE ON DATABASE :"database_name" TO :"app_user";
+CREATE ROLE banking_runtime WITH
+    LOGIN
+    PASSWORD :'runtime_password'
+    NOSUPERUSER
+    NOCREATEDB
+    NOCREATEROLE
+    NOREPLICATION;
+
+GRANT CONNECT, CREATE ON DATABASE :"database_name" TO banking_migrator;
+GRANT CONNECT ON DATABASE :"database_name" TO banking_runtime;
+REVOKE CREATE ON DATABASE :"database_name" FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+CREATE SCHEMA banking AUTHORIZATION banking_migrator;
+GRANT USAGE ON SCHEMA banking TO banking_runtime;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA banking
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO banking_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA banking
+    GRANT USAGE, SELECT ON SEQUENCES TO banking_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA banking
+    REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA banking
+    GRANT EXECUTE ON FUNCTIONS TO banking_runtime;

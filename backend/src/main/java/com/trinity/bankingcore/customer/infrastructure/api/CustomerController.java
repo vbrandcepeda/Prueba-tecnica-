@@ -4,6 +4,7 @@ import com.trinity.bankingcore.customer.application.port.in.ManageCustomersUseCa
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -23,6 +24,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 @RequestMapping("/api/v1/customers")
 @Tag(name = "Customers", description = "Customer registration and management")
+@SecurityRequirement(name = "operatorSession")
 public class CustomerController {
 
     private final ManageCustomersUseCase customers;

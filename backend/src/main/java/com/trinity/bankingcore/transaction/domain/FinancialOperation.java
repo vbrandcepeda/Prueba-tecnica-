@@ -17,8 +17,28 @@ public record FinancialOperation(
         UUID correctionOfOperationId,
         UUID replacementForOperationId,
         String correctionReason,
+        String initiatedBy,
         LocalDateTime occurredAt,
         List<FinancialMovement> movements) {
+
+    public FinancialOperation(
+            UUID id,
+            OperationType type,
+            UUID sourceAccountId,
+            UUID destinationAccountId,
+            BigDecimal amount,
+            String status,
+            String idempotencyKey,
+            String idempotencyHash,
+            UUID correctionOfOperationId,
+            UUID replacementForOperationId,
+            String correctionReason,
+            LocalDateTime occurredAt,
+            List<FinancialMovement> movements) {
+        this(id, type, sourceAccountId, destinationAccountId, amount, status, idempotencyKey,
+                idempotencyHash, correctionOfOperationId, replacementForOperationId,
+                correctionReason, "legacy", occurredAt, movements);
+    }
 
     public FinancialOperation(
             UUID id,
@@ -33,6 +53,6 @@ public record FinancialOperation(
             LocalDateTime occurredAt,
             List<FinancialMovement> movements) {
         this(id, type, sourceAccountId, destinationAccountId, amount, status, idempotencyKey,
-                idempotencyHash, correctionOfOperationId, null, null, occurredAt, movements);
+                idempotencyHash, correctionOfOperationId, null, null, "legacy", occurredAt, movements);
     }
 }

@@ -7,5 +7,14 @@ public record TransactionCommand(
         UUID sourceAccountId,
         UUID destinationAccountId,
         BigDecimal amount,
-        String idempotencyKey) {
+        String idempotencyKey,
+        String initiatedBy) {
+
+    public TransactionCommand(
+            UUID sourceAccountId,
+            UUID destinationAccountId,
+            BigDecimal amount,
+            String idempotencyKey) {
+        this(sourceAccountId, destinationAccountId, amount, idempotencyKey, "legacy");
+    }
 }

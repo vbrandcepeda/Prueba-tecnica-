@@ -7,6 +7,7 @@
 | Eliminar cliente permitido | Sí | `DELETE /api/v1/customers/{id}` | Eliminación | JUnit | PASS |
 | Mayoría de edad | Sí | Validación dominio/API | Validación HTML | JUnit | PASS |
 | Identificación única | Sí | Restricción V2 y servicio | Mensaje HTTP | JUnit | PASS |
+| Autenticación de operador, sesiones y CSRF | Control de seguridad autorizado | Sesión Spring Security, BCrypt, endpoints administrativos protegidos | Inicio/cierre de sesión, sesión expirada | JUnit, API local y Playwright aislado | PASS |
 | Correo válido | Opcional | Bean Validation | Campo email | JUnit | PASS |
 | Nombre y apellido mínimo 2 caracteres | Opcional | Bean Validation/dominio | Formulario | JUnit | PASS |
 | Crear ahorro/corriente | Sí | `POST /api/v1/accounts` | Nueva cuenta | JUnit, Playwright | PASS |
@@ -24,17 +25,20 @@
 | Corrección financiera auditable | Control de integridad para cubrir la intención de actualización sin mutar el historial | `POST /{operationId}/corrections` registra motivo, compensación y sustitución del mismo tipo; vínculo único con la operación original | Transacción atómica, bloqueo de cuentas, idempotencia y restricción única | JUnit, PostgreSQL Testcontainers y Playwright aislado 2/2 | IMPLEMENTED; equivalencia con CRUD convencional requiere aprobación D-01 |
 | Historial inmutable y reversión auditable | Control adicional de integridad para cubrir la intención de eliminación sin borrar el historial | `POST /{operationId}/reverse` crea una compensación con motivo; no elimina ni modifica la operación original | Idempotencia y vínculo único de compensación | JUnit, PostgreSQL Testcontainers y Playwright aislado 2/2 | IMPLEMENTED; equivalencia con eliminación convencional requiere aprobación D-01 |
 | Idempotencia | Endurecimiento adicional | Advisory lock, huella, 409 | Clave estable | JUnit PostgreSQL | PASS |
+| Mínimo privilegio PostgreSQL | Control de seguridad autorizado | `banking_migrator` es propietario de esquema/objetos; `banking_runtime` tiene DML necesario, no es superusuario/propietario ni puede crear esquemas, roles o modificar historial financiero/Flyway | No aplica | Migración repetible, permisos positivos/negativos en base restaurada y activa | PASS |
+| Conservación de base de datos existente | Obligatorio durante la migración | Respaldo custom-format verificado y restaurado en PostgreSQL aislado; hashes íntegros por fila antes/después; V8 atribuyó 24 operaciones previas a `legacy` | No aplica | `pg_restore --list`, conteos y hashes de clientes, cuentas, operaciones y movimientos | PASS |
 | Concurrencia administrativa | Endurecimiento adicional | Pessimistic locking | Acciones | JUnit PostgreSQL | PARTIAL |
 | Paginación de clientes | Endurecimiento adicional | `GET /customers/search`; filtrado y paginación en memoria | JUnit/MockMvc | Pruebas API | PASS funcional; no es paginación de base de datos |
 | Paginación de cuentas y transacciones | No aparece en el PDF original | Los listados API no aceptan página/tamaño | Verificación de controladores | Inspección de rutas | NOT_IMPLEMENTED |
-| Rendimiento | Compromiso interno | Benchmark financiero concurrente | 28 escenarios, 1,204 respuestas HTTP 200, 0 errores; p95 266.84–1,369.73 ms y throughput 42.18–169.99 req/s a 50 usuarios | `../I-FINAL/financial-benchmark.json` | PASS local con reconciliación financiera; no acredita producción |
-| Cobertura interna 85/80 | Compromiso interno | Crítica 95.45% líneas (546/572) / 86.76% ramas (177/204); global 93.08% (847/910) líneas / 83.06% (201/242) ramas | No aplica | JaCoCo `clean verify` | PASS |
-| Seguridad integral | No confirmado | npm: 0 vulnerabilidades reportadas previamente; OSV Maven: 155 dependencias sin hallazgos; paquetes Alpine comparados con secdb oficial y vulnerabilidades corregidas | Puertos loopback; endpoints financieros sin autenticación; rol runtime conserva `CREATE` en base para Flyway V1 | Auditoría Alpine secdb por digest; npm/OSV; revisión de código y Compose | PARTIAL; imágenes actuales sin candidatos de CVE en secdb, autenticación pendiente |
+| Rendimiento | Compromiso interno | Benchmark financiero concurrente previo a autenticación/corrección: 28 escenarios, 1,204 respuestas HTTP 200, 0 errores; p95 266.84–1,369.73 ms y throughput 42.18–169.99 req/s a 50 usuarios | `../I-FINAL/financial-benchmark.json` | PASS local con reconciliación financiera; no mide el costo de autenticación/corrección ni acredita producción |
+| Cobertura interna 85/80 | Compromiso interno | Alcance comparable (dominio/aplicación de cuentas, clientes y transacciones): 95.52% líneas (555/581) / 86.76% ramas (177/204); global 93.09% (957/1,028) líneas / 81.88% (226/276) ramas | No aplica | JaCoCo `clean verify`; reporte en `backend/target/site/jacoco` | PASS; los objetivos críticos 85/80 se mantienen |
+| Seguridad integral | No confirmado | `npm audit`: 0 avisos previamente reportados; revisión Maven de las nuevas dependencias Spring Security: sin avisos conocidos; OSV no reportó CVE en las imágenes finales | Sesión de operador, autorización de API y CSRF; puertos loopback; runtime sin `CREATE` ni permisos de modificación del historial | `appmod-scan-docker-image` (OSV) y comprobaciones de permisos; Grype no está instalado | PARTIAL; OSV no entrega inventario por paquete cuando no encuentra avisos y no es una certificación exhaustiva |
+| Auditoría de imágenes por digest | Sí para el candidato local | Backend `sha256:aafb0bb16ee0929175ff39f4f69857e45fb4d98482c2c80f99745d7c8c36f971`; frontend `sha256:3e4094ef46d8d40368e3e772ed2fec79b045e6f680f1c129ef9f764e92a01522`; PostgreSQL `sha256:f94cb2aa80404b199c6fda42c262252d24e63f69d6eabeacad90464b9c009c52` | No aplica | OSV por imagen | PASS limitado: no se reportaron vulnerabilidades; no se obtuvo lista de paquetes, CVE corregibles o aplicabilidad |
 | Correspondencia runtime-SHA | Sí para release final | Imágenes locales reconstruidas y digests capturados; aún no vinculadas a SHA remoto mediante CI | Compose local | Inspección Docker / Git | NOT_VERIFIED |
 | Reproducibilidad | Sí | Docker Compose y wrapper | Docker Compose/Nginx | Local y CI | PASS |
-| JUnit | Sí | 56 pruebas backend | 4 pruebas Vitest/RTL | `mvnw clean verify`, `npm test` | PASS |
-| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI de PR #13 | SHA `083b4f7`: ambos workflows `verify` en PASS; PR permanece en borrador |
-| Frontend | Sí | API REST | React/TypeScript | Playwright | PASS |
+| JUnit | Sí | 59 pruebas backend | 4 pruebas Vitest/RTL | `mvnw clean verify`, `npm test` | PASS |
+| Git y Docker | Sí | GitHub Actions/Compose | Docker | CI de PR #13 | Pendiente CI para el nuevo commit; checks anteriores pasaron; PR sigue en borrador |
+| Frontend y circuito E2E | Sí | API REST | React/TypeScript, autenticación y circuito financiero | Playwright en Compose aislado | PASS 2/2; no se escribieron datos en la base principal |
 
 ## Diferencia entre CRUD convencional y CRUD financiero auditable
 
@@ -42,29 +46,22 @@ El PDF pide CRUD de transacciones y limita las operaciones creadas a consignaci�
 
 ## Decisión
 
-La corrección y reversión financieras se consideran implementadas como flujos auditables tras las pruebas de integración y E2E aislado 2/2. No se declara equivalencia con CRUD convencional hasta que el evaluador apruebe D-01. El benchmark financiero local previo pasó con invariantes y 0 errores, pero la aceptación humana sigue pendiente. Las imágenes actuales no tienen candidatos de CVE en los feeds Alpine v3.24; esto no resuelve la falta de autenticación ni equivale a una certificación de producción. No se declara GO de producción.
+La corrección y reversión financieras se consideran implementadas como flujos auditables tras las pruebas de integración y E2E aislado 2/2. No se declara equivalencia con CRUD convencional hasta que el evaluador apruebe D-01. La autenticación por sesión y la separación de credenciales de migración/runtime están implementadas y verificadas. OSV no reportó vulnerabilidades para los digests locales; Grype no está disponible y el resultado OSV no contiene inventario detallado, por lo que la auditoría de imágenes sigue siendo parcial. El benchmark guardado precede a la autenticación/corrección y no mide su costo. La aceptación humana sigue pendiente; no se declara GO de producción.
 
 ## Evidencia final automatizada
 
-- Backend: 56 pruebas aprobadas por `mvnw clean verify`; migraciones V1–V7 aplicadas en PostgreSQL Testcontainers.
-- Cobertura global JaCoCo: 93.08% líneas (847/910), 83.06% ramas (201/242).
-- Cobertura crítica (dominio/aplicación de cuentas, clientes y transacciones): 95.45% líneas (546/572), 86.76% ramas (177/204). Ambos gates siguen por encima de 85%/80%.
-- Frontend: 4 pruebas Vitest aprobadas; lint y build de producción aprobados.
-- Playwright: 2/2 aprobadas sobre imágenes actuales y un proyecto Compose aislado. Incluye consignación, consulta individual, corrección vinculada, transferencia, retiro, reversión y conciliación de saldos. No escribió en la base principal.
-- Aplicación principal: frontend HTTP 200 desde Windows en `http://127.0.0.1:5173/`; backend Health `UP` en `http://127.0.0.1:8088/actuator/health`.
-- Base principal: servicio DB recreado con el mismo volumen `prueba-tecnica-_banking-postgres-data`; conteos antes/después idénticos: 12 clientes, 20 cuentas, 24 operaciones y 33 movimientos.
-- Benchmark financiero guardado: 28 escenarios, 1,204 respuestas HTTP 200, 0 errores; p95 266.84–1,369.73 ms y throughput 42.18–169.99 req/s con 50 usuarios. Saldo esperado `$1,000,000`, saldo disponible y extracto reconciliados.
-- Imágenes de runtime reconstruidas y comparadas con feeds de seguridad Alpine v3.24: backend `sha256:e07487b3d4645b1aca29203b6f88c3236e7bb4d8cfd982c955c223a17f850061`, frontend `sha256:cb4dcb908ba66dbd801c533b3b0dbe01f922eac32c4e7361f7129779ab9634c6` y PostgreSQL `sha256:8b8c2559c797ff70510d45c6195683e960458e1d0b19ee12049cc9719f5fb990`. El feed no reportó paquetes instalados por debajo de una versión de corrección.
-- Se corrigieron los paquetes Alpine con actualizaciones de base y `apk upgrade`; la imagen PostgreSQL actualizada inició y superó una prueba SQL desechable antes de reemplazar únicamente el contenedor DB principal.
-- La migración de roles probada en una base desechable revoca membresías heredadas del rol runtime, conserva filas y permite escrituras como `banking_runtime`. La prueba de integración verifica que el rol no tenga membresías.
-- Dependencias de aplicación: `npm audit` reportó 0 vulnerabilidades y OSV para las 155 dependencias Maven resueltas no encontró avisos; esos escaneos preceden al cambio de Dockerfiles, que no alteró manifiestos ni lockfiles.
-- Riesgo pendiente: los endpoints que modifican transacciones no requieren autenticación/autorización. La aplicación queda enlazada a loopback, pero esto no sustituye un control de acceso y bloquea un GO de producción.
-- Riesgo residual de privilegios: el rol runtime conserva `CREATE` en la base porque Flyway V1 ejecuta `CREATE SCHEMA`; sin ese permiso, PostgreSQL rechaza la migración aunque el esquema ya exista. El privilegio también permite crear esquemas adicionales.
-- CI del PR #13: workflows `verify` 47026400229 y 47026407476 en PASS para el SHA `083b4f78a2198af6c78e4ec01958c1826814cf19`. El PR sigue en borrador y no se ha integrado.
-- Extracto por cuenta: implementado y probado.
-- Concurrencia idempotente y cancelación concurrente: probadas con PostgreSQL.
-- Rollback intermedio: probado mediante fallo SQL controlado.
-- Docker Compose sigue activo; PostgreSQL/backend saludables y el browser compartido muestra el frontend. El Playwright local no pudo conectar al puerto publicado.
-- Escaneo alternativo OSV: backend 12 hallazgos, frontend 159, PostgreSQL 88; incluye críticos/altos, pero faltan CVE y paquetes afectados y los subtotales no cuadran. Gate de imágenes bloqueado.
-- CI del PR #13: ambos workflows `verify` posteriores al push finalizaron en PASS (runs 47007318041 y 47007356038); el PR sigue en borrador, sin merge.
-- Aceptación humana: pendiente; no publicar `v1.0.0` sin aprobación expresa.
+- Backend: `mvnw clean verify` PASS, 59/59 pruebas, 0 fallos/errores; JaCoCo generado.
+- Cobertura crítica comparable: 95.52% líneas (555/581) y 86.76% ramas (177/204); cobertura global: 93.09% líneas (957/1,028) y 81.88% ramas (226/276). Seguridad se informa aparte: 91.84% líneas (90/98) y 73.53% ramas (25/34), fuera del alcance crítico histórico.
+- Frontend: lint PASS, 4/4 pruebas Vitest PASS y build de producción PASS.
+- Autenticación en la API principal: anónimo 401, escritura sin CSRF 403, credenciales incorrectas 401, login válido 204, sesión y lectura protegida 200, logout 204 y sesión posterior 401. Cookie de sesión HttpOnly/SameSite=Lax; cookie CSRF SameSite=Lax. `Secure=false` corresponde al uso local sobre HTTP loopback.
+- Playwright: 2/2 PASS en un Compose aislado con PostgreSQL; incluye autenticación, consignación, consulta, corrección vinculada, transferencia, retiro, reversión y conciliación. No modificó la base principal.
+- Aplicación principal: frontend HTTP 200 en `http://127.0.0.1:5173/`; backend health HTTP 200 en `http://127.0.0.1:8088/actuator/health`; PostgreSQL saludable en `127.0.0.1:5433`.
+- Respaldo y migración: backup pre-migración custom-format restaurado en PostgreSQL aislado con hashes íntegros; migración de roles repetida dos veces sin cambios de filas; V8 aplicada desde V7 con `banking_migrator`. Un segundo backup verificado fue creado tras la migración.
+- Datos principales: volumen `prueba-tecnica-_banking-postgres-data` conservado. Clientes/cuentas/operaciones/movimientos: 12/20/24/33. Los hashes de contenido coinciden antes y después; la única transformación funcional de V8 es `initiated_by='legacy'` para las 24 operaciones previas.
+- Permisos principales: runtime no es superusuario/propietario, no tiene `CREATE` de base/esquema ni membresías; puede leer e insertar datos permitidos; no puede crear roles/esquemas ni modificar operaciones, movimientos o `flyway_schema_history`. Esquema propiedad de `banking_migrator`.
+- Benchmark guardado previo a seguridad: 28 escenarios, 1,204 respuestas HTTP 200, 0 errores; p95 266.84–1,369.73 ms y throughput 42.18–169.99 req/s con 50 usuarios. Invariantes y reconciliación PASS. No mide la nueva autenticación/corrección.
+- Auditoría de imágenes locales: OSV no reportó vulnerabilidades para backend `sha256:aafb0bb16ee0929175ff39f4f69857e45fb4d98482c2c80f99745d7c8c36f971`, frontend `sha256:3e4094ef46d8d40368e3e772ed2fec79b045e6f680f1c129ef9f764e92a01522` y PostgreSQL `sha256:f94cb2aa80404b199c6fda42c262252d24e63f69d6eabeacad90464b9c009c52`. Grype no está instalado; OSV no entregó inventario por paquete/CVE cuando no detectó avisos. Auditoría parcial, no certificación integral.
+- Dependencias: `npm audit` previamente reportó 0 vulnerabilidades; la evaluación Maven de las nuevas dependencias Spring Security reportó `[]`. No se modificaron manifiestos/lockfiles luego de esos análisis.
+- PR #13: abierto en borrador contra `develop`; los checks remotos conocidos son del SHA anterior. El nuevo commit y sus checks aún están pendientes.
+- Decisión D-01 sobre la equivalencia entre CRUD financiero auditable y CRUD convencional: pendiente de aprobación humana. No se declara equivalencia.
+- Aceptación humana pendiente. No integrar en `main` ni publicar `v1.0.0` sin GO expreso.

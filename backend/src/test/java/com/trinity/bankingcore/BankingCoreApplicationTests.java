@@ -38,6 +38,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManagerFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -48,6 +53,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -76,19 +84,39 @@ class BankingCoreApplicationTests {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    private JdbcTemplate adminJdbcTemplate;
+
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", () -> "banking_runtime");
-        registry.add("spring.datasource.password", () -> "banking_local_only");
+        registry.add("spring.datasource.password", () -> "banking_runtime_test_only");
+        registry.add("spring.flyway.user", () -> "banking_migrator");
+        registry.add("spring.flyway.password", () -> "banking_migrator_test_only");
+        registry.add("trinity.security.operator.username", () -> "trinity.operator");
+        registry.add("trinity.security.operator.password", () -> "test-operator-password-only");
     }
 
     @BeforeEach
-    void clearCustomers() {
-        jdbcTemplate.update("delete from banking.financial_movements");
-        jdbcTemplate.update("delete from banking.financial_operations");
-        jdbcTemplate.update("delete from banking.accounts");
-        jdbcTemplate.update("delete from banking.customers");
+    void prepareDatabaseAndAuthenticatedMockMvc() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .defaultRequest(get("/")
+                        .with(user("trinity.operator").roles("OPERATOR"))
+                        .with(csrf()))
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .build();
+        DriverManagerDataSource adminDataSource = new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), "trinity_admin", "trinity_admin_local_only");
+        adminJdbcTemplate = new JdbcTemplate(adminDataSource);
+        adminJdbcTemplate.execute(
+                "truncate banking.financial_movements, banking.financial_operations, "
+                        + "banking.accounts, banking.customers cascade");
     }
 
     @Test
@@ -113,6 +141,114 @@ class BankingCoreApplicationTests {
                 Boolean.class);
 
         assertEquals(Boolean.FALSE, hasRoleMembership);
+
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "select has_database_privilege(current_user, current_database(), 'CREATE')",
+                Boolean.class));
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "select has_schema_privilege(current_user, 'banking', 'CREATE')",
+                Boolean.class));
+        assertEquals("banking_migrator", jdbcTemplate.queryForObject(
+                "select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'banking'",
+                String.class));
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "select has_table_privilege(current_user, 'banking.financial_operations', 'INSERT')",
+                Boolean.class));
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "select has_table_privilege(current_user, 'banking.financial_operations', 'UPDATE')",
+                Boolean.class));
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "select has_table_privilege(current_user, 'banking.financial_movements', 'DELETE')",
+                Boolean.class));
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "select has_table_privilege(current_user, 'banking.flyway_schema_history', 'INSERT')",
+                Boolean.class));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbcTemplate.execute("create schema denied_runtime_schema"));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbcTemplate.execute("create role denied_runtime_role"));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbcTemplate.update("update banking.financial_operations set status = 'TAMPERED'"));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbcTemplate.update("delete from banking.financial_movements"));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbcTemplate.update("insert into banking.flyway_schema_history "
+                        + "(installed_rank, version, description, type, script, checksum, installed_by, "
+                        + "execution_time, success) values (999, '999', 'test', 'SQL', 'test.sql', 0, "
+                        + "'banking_runtime', 0, true)"));
+    }
+
+    @Test
+    void rejectsAnonymousAndWrongRoleRequestsAndEnforcesCsrf() throws Exception {
+        mockMvc.perform(get("/api/v1/customers").with(anonymous()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/actuator/health").with(anonymous()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mockMvc.perform(get("/api/v1/customers").with(user("read-only").roles("VIEWER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/customers")
+                        .with(user("integration-operator").roles("OPERATOR"))
+                        .with(csrf().useInvalidToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identificationType\":\"CC\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void authenticatesOperatorCreatesSessionAndAllowsLogout() throws Exception {
+        MockMvc unauthenticatedMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+                .apply(SecurityMockMvcConfigurers.springSecurity())
+                .build();
+        unauthenticatedMvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"trinity.operator\",\"password\":\"wrong-password\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("invalid_credentials"));
+
+        MvcResult login = unauthenticatedMvc.perform(post("/api/auth/login")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"trinity.operator\","
+                                + "\"password\":\"test-operator-password-only\"}"))
+                .andExpect(status().isNoContent())
+                .andReturn();
+
+        org.springframework.mock.web.MockHttpSession session =
+                (org.springframework.mock.web.MockHttpSession) login.getRequest().getSession(false);
+        assertTrue(session != null);
+        unauthenticatedMvc.perform(get("/api/auth/session").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("trinity.operator"));
+
+        unauthenticatedMvc.perform(post("/api/auth/logout").with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        unauthenticatedMvc.perform(get("/api/auth/session").session(session))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void financialOperationsAreImmutableAndRecordTheAuthenticatedOperator() throws Exception {
+        UUID customerId = createCustomer("801");
+        UUID accountId = createAccount(customerId, "SAVINGS");
+        MvcResult created = mockMvc.perform(post("/api/v1/transactions/deposits")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountId\":\"" + accountId
+                                + "\",\"amount\":\"10.00\",\"idempotencyKey\":\"actor-audit\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        UUID operationId = UUID.fromString(
+                objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asText());
+        assertEquals("trinity.operator", jdbcTemplate.queryForObject(
+                "select initiated_by from banking.financial_operations where id = ?",
+                String.class, operationId));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbcTemplate.update(
+                        "update banking.financial_operations set amount = 999 where id = ?", operationId));
+        assertThrows(org.springframework.dao.DataAccessException.class,
+                () -> jdbcTemplate.update(
+                        "delete from banking.financial_operations where id = ?", operationId));
     }
 
     @Test
@@ -257,7 +393,9 @@ class BankingCoreApplicationTests {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString(
-                        "/api/v1/customers")));
+                        "/api/v1/customers")))
+                .andExpect(MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString(
+                        "\"operatorSession\":[],\"csrfToken\":[]")));
     }
 
     @Test
@@ -452,7 +590,7 @@ class BankingCoreApplicationTests {
                         post("/api/v1/transactions/deposits"), sourceId, null, "100.00", "deposit-before-trigger"))
                 .andExpect(status().isOk());
 
-        jdbcTemplate.execute("""
+        adminJdbcTemplate.execute("""
                 CREATE OR REPLACE FUNCTION banking.test_fail_destination_update()
                 RETURNS trigger AS $$
                 BEGIN
@@ -463,7 +601,7 @@ class BankingCoreApplicationTests {
                 END;
                 $$ LANGUAGE plpgsql
                 """.formatted(destinationId));
-        jdbcTemplate.execute("""
+        adminJdbcTemplate.execute("""
                 CREATE TRIGGER test_force_destination_update
                 BEFORE UPDATE ON banking.accounts
                 FOR EACH ROW EXECUTE FUNCTION banking.test_fail_destination_update()
@@ -474,8 +612,8 @@ class BankingCoreApplicationTests {
                             destinationId, "25.00", "transfer-trigger-rollback"))
                     .andExpect(status().isConflict());
         } finally {
-            jdbcTemplate.execute("DROP TRIGGER IF EXISTS test_force_destination_update ON banking.accounts");
-            jdbcTemplate.execute("DROP FUNCTION IF EXISTS banking.test_fail_destination_update()");
+            adminJdbcTemplate.execute("DROP TRIGGER IF EXISTS test_force_destination_update ON banking.accounts");
+            adminJdbcTemplate.execute("DROP FUNCTION IF EXISTS banking.test_fail_destination_update()");
         }
 
         BigDecimal sourceBalance = jdbcTemplate.queryForObject(

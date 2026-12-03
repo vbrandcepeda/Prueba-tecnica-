@@ -69,7 +69,8 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.DEPOSIT, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null,
+                null, null, command.initiatedBy(), now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.CREDIT,
                 amount, account.getBalance(), now);
@@ -93,7 +94,8 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.WITHDRAWAL, account.getId(), null, amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null,
+                null, null, command.initiatedBy(), now, List.of());
         FinancialMovement movement = new FinancialMovement(
                 UUID.randomUUID(), operationId, account.getId(), MovementType.DEBIT,
                 amount, account.getBalance(), now);
@@ -133,7 +135,8 @@ public class TransactionService implements ManageTransactionsUseCase {
         UUID operationId = UUID.randomUUID();
         FinancialOperation operation = new FinancialOperation(
                 operationId, OperationType.TRANSFER, source.getId(), destination.getId(), amount,
-                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null, now, List.of());
+                "COMPLETED", normalizedKey(command.idempotencyKey()), hash, null,
+                null, null, command.initiatedBy(), now, List.of());
         FinancialMovement debit = new FinancialMovement(
                 UUID.randomUUID(), operationId, source.getId(), MovementType.DEBIT,
                 amount, source.getBalance(), now);
@@ -208,7 +211,7 @@ public class TransactionService implements ManageTransactionsUseCase {
     }
 
     @Override
-    public FinancialOperation reverse(UUID operationId, String idempotencyKey, String reason) {
+    public FinancialOperation reverse(UUID operationId, String idempotencyKey, String reason, String initiatedBy) {
         String key = requiredIdempotencyKey(idempotencyKey);
         String normalizedReason = requiredReason(reason);
         String hash = fingerprint("REVERSE|%s|%s".formatted(operationId, normalizedReason));
@@ -223,7 +226,7 @@ public class TransactionService implements ManageTransactionsUseCase {
             return existing;
         }
 
-        FinancialOperation original = transactions.findByIdForUpdate(operationId)
+        FinancialOperation original = transactions.lockAndFindById(operationId)
                 .orElseThrow(() -> new TransactionNotFoundException(operationId));
         ensureCorrectable(original);
         Map<UUID, Account> lockedAccounts = lockAccounts(
@@ -240,11 +243,17 @@ public class TransactionService implements ManageTransactionsUseCase {
 
         return applyAndSave(
                 compensationType, compensationSource, compensationDestination, original.amount(),
-                key, hash, operationId, null, normalizedReason, LocalDateTime.now(clock), lockedAccounts);
+                key, hash, operationId, null, normalizedReason, initiatedBy,
+                LocalDateTime.now(clock), lockedAccounts);
+    }
+
+    public FinancialOperation reverse(UUID operationId, String idempotencyKey, String reason) {
+        return reverse(operationId, idempotencyKey, reason, "legacy");
     }
 
     @Override
-    public TransactionCorrection correct(UUID operationId, CorrectTransactionCommand command) {
+    public TransactionCorrection correct(
+            UUID operationId, CorrectTransactionCommand command, String initiatedBy) {
         if (command == null) {
             throw new TransactionValidationException("Correction details are required");
         }
@@ -271,7 +280,7 @@ public class TransactionService implements ManageTransactionsUseCase {
             return new TransactionCorrection(operationId, reason, existing, replacement);
         }
 
-        FinancialOperation original = transactions.findByIdForUpdate(operationId)
+        FinancialOperation original = transactions.lockAndFindById(operationId)
                 .orElseThrow(() -> new TransactionNotFoundException(operationId));
         ensureCorrectable(original);
         validateReplacement(original.type(), command);
@@ -293,11 +302,15 @@ public class TransactionService implements ManageTransactionsUseCase {
                 ? original.sourceAccountId() : null;
         FinancialOperation compensation = applyAndSave(
                 compensationType, compensationSource, compensationDestination, original.amount(),
-                key, hash, operationId, null, reason, now, lockedAccounts);
+                key, hash, operationId, null, reason, initiatedBy, now, lockedAccounts);
         FinancialOperation replacement = applyAndSave(
                 original.type(), command.sourceAccountId(), command.destinationAccountId(), amount,
-                null, null, null, operationId, reason, now, lockedAccounts);
+                null, null, null, operationId, reason, initiatedBy, now, lockedAccounts);
         return new TransactionCorrection(operationId, reason, compensation, replacement);
+    }
+
+    public TransactionCorrection correct(UUID operationId, CorrectTransactionCommand command) {
+        return correct(operationId, command, "legacy");
     }
 
     private void ensureCorrectable(FinancialOperation original) {
@@ -351,6 +364,7 @@ public class TransactionService implements ManageTransactionsUseCase {
             UUID correctionOfOperationId,
             UUID replacementForOperationId,
             String correctionReason,
+            String initiatedBy,
             LocalDateTime occurredAt,
             Map<UUID, Account> lockedAccounts) {
         BigDecimal normalizedAmount = validateAmount(amount);
@@ -390,7 +404,7 @@ public class TransactionService implements ManageTransactionsUseCase {
         FinancialOperation operation = new FinancialOperation(
                 operationId, type, sourceAccountId, destinationAccountId, normalizedAmount,
                 "COMPLETED", idempotencyKey, idempotencyHash, correctionOfOperationId,
-                replacementForOperationId, correctionReason, occurredAt, List.of());
+                replacementForOperationId, correctionReason, initiatedBy, occurredAt, List.of());
         return transactions.save(operation, movements);
     }
 

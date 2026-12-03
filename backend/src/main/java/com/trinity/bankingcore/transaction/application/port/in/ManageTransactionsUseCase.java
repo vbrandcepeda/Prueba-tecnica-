@@ -17,6 +17,6 @@ public interface ManageTransactionsUseCase {
     List<FinancialMovement> movementsByAccount(UUID accountId);
     AccountStatement statement(UUID accountId);
     AccountStatement statement(UUID accountId, LocalDateTime from, LocalDateTime to);
-    FinancialOperation reverse(UUID operationId, String idempotencyKey, String reason);
-    TransactionCorrection correct(UUID operationId, CorrectTransactionCommand command);
+    FinancialOperation reverse(UUID operationId, String idempotencyKey, String reason, String initiatedBy);
+    TransactionCorrection correct(UUID operationId, CorrectTransactionCommand command, String initiatedBy);
 }

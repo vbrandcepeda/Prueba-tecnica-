@@ -2,8 +2,10 @@
 
 import argparse
 import concurrent.futures
+import http.cookiejar
 import json
 import math
+import os
 import re
 import subprocess
 import threading
@@ -18,18 +20,24 @@ from decimal import Decimal
 class Api:
     def __init__(self, base_url):
         self.base_url = base_url.rstrip("/")
+        self.csrf_token = None
+        cookies = http.cookiejar.CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
 
     def request(self, method, path, payload=None):
         data = None if payload is None else json.dumps(payload).encode("utf-8")
+        headers = {"Content-Type": "application/json"}
+        if method.upper() not in ("GET", "HEAD", "OPTIONS", "TRACE") and self.csrf_token:
+            headers["X-XSRF-TOKEN"] = self.csrf_token
         request = urllib.request.Request(
             self.base_url + path,
             data=data,
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             method=method,
         )
         started = time.perf_counter()
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with self.opener.open(request, timeout=60) as response:
                 body = response.read().decode("utf-8")
                 status = response.status
         except urllib.error.HTTPError as error:
@@ -38,6 +46,22 @@ class Api:
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             return 0, (time.perf_counter() - started) * 1000, "", str(error)
         return status, (time.perf_counter() - started) * 1000, body, None
+
+    def authenticate(self, username, password):
+        status, _, body, error = self.request("GET", "/api/auth/csrf")
+        if error or status != 200:
+            raise RuntimeError(f"Unable to obtain CSRF token: {error or body}")
+        self.csrf_token = json.loads(body)["token"]
+        status, _, body, error = self.request(
+            "POST", "/api/auth/login", {"username": username, "password": password}
+        )
+        if error or status != 204:
+            raise RuntimeError(f"Operator login failed: HTTP {status}: {error or body}")
+        self.csrf_token = None
+        status, _, body, error = self.request("GET", "/api/auth/csrf")
+        if error or status != 200:
+            raise RuntimeError(f"Unable to refresh CSRF token: {error or body}")
+        self.csrf_token = json.loads(body)["token"]
 
     def require(self, method, path, payload=None, expected=(200,)):
         status, _, body, error = self.request(method, path, payload)
@@ -207,76 +231,29 @@ def verify_balances(api, account_ids, expected_total):
     return balances
 
 
-def cleanup(run_id):
-    pattern = f"perf-{run_id}-%@example.test"
-    user = subprocess.run(
-        ["docker", "compose", "exec", "-T", "db", "printenv", "POSTGRES_USER"],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    ).stdout.strip()
-    database = subprocess.run(
-        ["docker", "compose", "exec", "-T", "db", "printenv", "POSTGRES_DB"],
-        check=True,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    ).stdout.strip()
-    sql = f"""
-    BEGIN;
-    DELETE FROM banking.financial_movements
-    WHERE account_id IN (
-        SELECT a.id FROM banking.accounts a
-        JOIN banking.customers c ON c.id = a.customer_id
-        WHERE c.email LIKE '{pattern}'
-    );
-    DELETE FROM banking.financial_operations
-    WHERE source_account_id IN (
-        SELECT a.id FROM banking.accounts a
-        JOIN banking.customers c ON c.id = a.customer_id
-        WHERE c.email LIKE '{pattern}'
-    ) OR destination_account_id IN (
-        SELECT a.id FROM banking.accounts a
-        JOIN banking.customers c ON c.id = a.customer_id
-        WHERE c.email LIKE '{pattern}'
-    );
-    DELETE FROM banking.accounts
-    WHERE customer_id IN (SELECT id FROM banking.customers WHERE email LIKE '{pattern}');
-    DELETE FROM banking.customers WHERE email LIKE '{pattern}';
-    COMMIT;
-    """
-    subprocess.run(
-        [
-            "docker",
-            "compose",
-            "exec",
-            "-T",
-            "db",
-            "psql",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-U", user,
-            "-d", database,
-        ],
-        input=sql,
-        check=True,
-        text=True,
-        capture_output=True,
-        timeout=30,
-    )
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://127.0.0.1:8088")
     parser.add_argument("--workers", nargs="+", type=int, default=[1, 10, 25, 50])
     parser.add_argument("--iterations", type=int, default=5)
+    parser.add_argument(
+        "--confirm-disposable-database",
+        action="store_true",
+        help="confirm that the target uses a disposable, isolated database",
+    )
     args = parser.parse_args()
     if args.iterations < 1 or any(worker < 1 or worker > 50 for worker in args.workers):
         parser.error("iterations must be positive and concurrency must be between 1 and 50")
+    if not args.confirm_disposable_database:
+        parser.error("benchmark writes financial data; use only with a disposable DB and pass "
+                     "--confirm-disposable-database")
+    username = os.environ.get("TRINITY_OPERATOR_USERNAME")
+    password = os.environ.get("TRINITY_OPERATOR_PASSWORD")
+    if not username or not password:
+        parser.error("TRINITY_OPERATOR_USERNAME and TRINITY_OPERATOR_PASSWORD must be set")
 
     api = Api(args.base_url)
+    api.authenticate(username, password)
     run_id = uuid.uuid4().hex
     sampler = ResourceSampler()
     results = []
@@ -386,8 +363,7 @@ def main():
     finally:
         if sampler is not None and sampler.thread.is_alive():
             sampler.stop()
-        cleanup(run_id)
-    report["synthetic_data_cleanup"] = "completed"
+    report["synthetic_data_cleanup"] = "not_performed"
     print(json.dumps(report, indent=2))
 
 

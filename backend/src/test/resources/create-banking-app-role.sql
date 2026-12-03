@@ -1,10 +1,30 @@
-CREATE ROLE banking_runtime WITH
+CREATE ROLE banking_migrator WITH
     LOGIN
-    PASSWORD 'banking_local_only'
+    PASSWORD 'banking_migrator_test_only'
     NOSUPERUSER
     NOCREATEDB
     NOCREATEROLE
     NOREPLICATION;
 
-CREATE SCHEMA banking AUTHORIZATION banking_runtime;
-GRANT CREATE ON DATABASE banking_core TO banking_runtime;
+CREATE ROLE banking_runtime WITH
+    LOGIN
+    PASSWORD 'banking_runtime_test_only'
+    NOSUPERUSER
+    NOCREATEDB
+    NOCREATEROLE
+    NOREPLICATION;
+
+GRANT CONNECT, CREATE ON DATABASE banking_core TO banking_migrator;
+GRANT CONNECT ON DATABASE banking_core TO banking_runtime;
+REVOKE CREATE ON DATABASE banking_core FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+
+CREATE SCHEMA banking AUTHORIZATION banking_migrator;
+GRANT USAGE ON SCHEMA banking TO banking_runtime;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA banking
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO banking_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA banking
+    GRANT USAGE, SELECT ON SEQUENCES TO banking_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE banking_migrator IN SCHEMA banking
+    GRANT EXECUTE ON FUNCTIONS TO banking_runtime;

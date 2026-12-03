@@ -10,6 +10,8 @@ type Section = 'dashboard' | 'customers' | 'accounts' | 'transactions'
 
 function App() {
   const [section, setSection] = useState<Section>('dashboard')
+  const [operator, setOperator] = useState<string | null>(null)
+  const [authChecking, setAuthChecking] = useState(true)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [operations, setOperations] = useState<Operation[]>([])
@@ -44,28 +46,59 @@ function App() {
   }
 
   useEffect(() => {
-    void (async () => {
-      try {
-        const [customerRows, accountRows, operationRows] = await Promise.all([
-          api.customers.list(),
-          api.accounts.list(),
-          api.transactions.list(),
-        ])
-        setCustomers(customerRows)
-        setAccounts(accountRows)
-        setOperations(operationRows)
-      } catch (exception) {
-        setError(exception instanceof Error ? exception.message : 'No fue posible cargar los datos')
-      } finally {
-        setLoading(false)
+    let active = true
+    const expireSession = () => {
+      if (!active) return
+      setOperator(null)
+      setLoading(false)
+      setError('La sesión expiró. Inicie sesión nuevamente.')
+    }
+    window.addEventListener('trinity:session-expired', expireSession)
+    void api.auth.session().then(async session => {
+      if (!active) return
+      setOperator(session.username)
+      await refresh()
+    }).catch(exception => {
+      if (!active) return
+      if (!(exception instanceof Error) || !('status' in exception) || exception.status !== 401) {
+        setError(exception instanceof Error ? exception.message : 'No fue posible verificar la sesión')
       }
-    })()
+      setLoading(false)
+    }).finally(() => {
+      if (active) setAuthChecking(false)
+    })
+    return () => {
+      active = false
+      window.removeEventListener('trinity:session-expired', expireSession)
+    }
   }, [])
+
+  async function signIn(username: string, password: string) {
+    await api.auth.login(username, password)
+    const session = await api.auth.session()
+    setOperator(session.username)
+    setError('')
+    await refresh()
+  }
+
+  async function signOut() {
+    try {
+      await api.auth.logout()
+      setOperator(null)
+      setMessage('')
+      setError('')
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'No fue posible cerrar la sesión')
+    }
+  }
 
   const totalBalance = useMemo(
     () => sumMoney(accounts.map(account => parseMoney(account.balance))),
     [accounts],
   )
+
+  if (authChecking) return <main className="auth-shell"><p className="loading">Verificando sesión…</p></main>
+  if (!operator) return <LoginScreen onLogin={signIn} initialMessage={error} />
 
   async function createCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -175,7 +208,7 @@ function App() {
             <button key={key} className={section === key ? 'active' : ''} onClick={() => setSection(key)}>{label}</button>,
           )}
         </nav>
-        <small>Entorno de demostración</small>
+        <small>Operador: {operator}</small>
       </aside>
 
       <main>
@@ -184,7 +217,10 @@ function App() {
             <p className="eyebrow">Trinity Banking Core</p>
             <h1>{section === 'dashboard' ? 'Panel administrativo' : section === 'customers' ? 'Gestión de clientes' : section === 'accounts' ? 'Productos financieros' : 'Operaciones financieras'}</h1>
           </div>
-          <button className="primary" onClick={() => setSection('transactions')}>Nueva transacción</button>
+          <div className="header-actions">
+            <button onClick={() => void signOut()}>Cerrar sesión</button>
+            <button className="primary" onClick={() => setSection('transactions')}>Nueva transacción</button>
+          </div>
         </header>
 
         {(message || error) && (
@@ -235,6 +271,47 @@ function App() {
         )}
       </main>
     </div>
+  )
+}
+
+function LoginScreen({ onLogin, initialMessage }: {
+  onLogin: (username: string, password: string) => Promise<void>
+  initialMessage: string
+}) {
+  const [error, setError] = useState(initialMessage)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting) return
+    setSubmitting(true)
+    setError('')
+    const form = new FormData(event.currentTarget)
+    try {
+      await onLogin(String(form.get('username')), String(form.get('password')))
+    } catch (exception) {
+      setError(exception instanceof Error ? exception.message : 'No fue posible iniciar sesión')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <main className="auth-shell">
+      <section className="panel auth-panel">
+        <p className="eyebrow">Trinity Banking Core</p>
+        <h1>Acceso de operador</h1>
+        <p>Ingrese con las credenciales locales de demostración.</p>
+        {error && <div role="alert" className="notice error">{error}</div>}
+        <form className="form" onSubmit={submit}>
+          <label>Usuario<input name="username" autoComplete="username" required /></label>
+          <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
+          <button className="primary" type="submit" disabled={submitting}>
+            {submitting ? 'Verificando…' : 'Iniciar sesión'}
+          </button>
+        </form>
+      </section>
+    </main>
   )
 }
 
@@ -519,6 +596,7 @@ function OperationsTable({ accounts, operations, refresh, setMessage, setError }
           <p><strong>ID:</strong> {details.id}</p>
           <p><strong>Tipo:</strong> {labels[details.type]}</p>
           <p><strong>Motivo:</strong> {details.correctionReason || '—'}</p>
+          <p><strong>Operador:</strong> {details.initiatedBy}</p>
           <p><strong>Compensa a:</strong> {details.correctionOfOperationId || '—'}</p>
           <p><strong>Sustituye a:</strong> {details.replacementForOperationId || '—'}</p>
           <h4>Movimientos</h4>

@@ -39,6 +39,8 @@ class FinancialOperationEntity {
     private UUID replacementForOperationId;
     @Column(name = "correction_reason", length = 500)
     private String correctionReason;
+    @Column(name = "initiated_by", nullable = false, length = 100)
+    private String initiatedBy;
     @Column(name = "occurred_at", nullable = false)
     private LocalDateTime occurredAt;
 
@@ -61,6 +63,7 @@ class FinancialOperationEntity {
         entity.correctionOfOperationId = operation.correctionOfOperationId();
         entity.replacementForOperationId = operation.replacementForOperationId();
         entity.correctionReason = operation.correctionReason();
+        entity.initiatedBy = operation.initiatedBy();
         entity.occurredAt = operation.occurredAt();
         return entity;
     }
@@ -69,6 +72,6 @@ class FinancialOperationEntity {
         return new FinancialOperation(
                 id, type, sourceAccountId, destinationAccountId, amount, status,
                 idempotencyKey, idempotencyHash, correctionOfOperationId,
-                replacementForOperationId, correctionReason, occurredAt, movements);
+                replacementForOperationId, correctionReason, initiatedBy, occurredAt, movements);
     }
 }

@@ -1,11 +1,35 @@
 import { test, expect } from '@playwright/test'
 
+async function signIn(page: import('@playwright/test').Page) {
+  const username = process.env.TRINITY_OPERATOR_USERNAME || 'trinity.operator'
+  const password = process.env.TRINITY_OPERATOR_PASSWORD
+  if (!password) throw new Error('TRINITY_OPERATOR_PASSWORD must be provided for Playwright.')
+  await page.getByLabel('Usuario').fill(username)
+  await page.getByLabel('Contraseña').fill(password)
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+}
+
 test('loads the integrated administrative frontend', async ({ page }) => {
   await page.goto('/')
+  expect((await page.request.get('/api/v1/customers')).status()).toBe(401)
+  const csrfResponse = await page.request.get('/api/auth/csrf')
+  expect(csrfResponse.ok()).toBeTruthy()
+  const csrf = await csrfResponse.json() as { token: string }
+  expect((await page.request.post('/api/auth/login', {
+    data: { username: 'trinity.operator', password: 'invalid-test-password' },
+    headers: { 'X-XSRF-TOKEN': csrf.token },
+  })).status()).toBe(401)
+  await signIn(page)
   await expect(page.getByRole('heading', { name: 'Panel administrativo' })).toBeVisible()
   await expect(page.getByText('Cuentas activas')).toBeVisible()
+  const sessionCookie = (await page.context().cookies()).find(cookie => cookie.name === 'JSESSIONID')
+  expect(sessionCookie?.httpOnly).toBe(true)
+  expect(sessionCookie?.sameSite).toBe('Lax')
   await page.getByRole('button', { name: 'Clientes' }).click()
   await expect(page.getByRole('heading', { name: 'Gestión de clientes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await expect(page.getByRole('heading', { name: 'Acceso de operador' })).toBeVisible()
+  expect((await page.request.get('/api/v1/customers')).status()).toBe(401)
 })
 
 test('executes the complete financial acceptance circuit', async ({ page }) => {
@@ -13,6 +37,7 @@ test('executes the complete financial acceptance circuit', async ({ page }) => {
   const customerName = `Residual${suffix}`
   const customerEmail = `residual-${suffix}@example.test`
   await page.goto('/')
+  await signIn(page)
   await page.getByRole('button', { name: 'Clientes' }).click()
   await page.getByLabel('Número').fill(`99${suffix}`)
   await page.getByLabel('Nombres').fill(customerName)
@@ -63,7 +88,8 @@ test('executes the complete financial acceptance circuit', async ({ page }) => {
   await deposit.getByRole('button', { name: 'Confirmar' }).click()
   const depositResult = await depositResponse
   expect(depositResult.status()).toBe(200)
-  const depositOperation = await depositResult.json() as { id: string }
+  const depositOperation = await depositResult.json() as { id: string; initiatedBy: string }
+  expect(depositOperation.initiatedBy).toBe(process.env.TRINITY_OPERATOR_USERNAME || 'trinity.operator')
   await expect(page.getByText('Operación confirmada.')).toBeVisible()
 
   await page.getByRole('button', { name: `Consultar ${depositOperation.id}` }).click()
